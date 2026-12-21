@@ -78,6 +78,7 @@
     <button id="refRemove" class="link" data-i="removeRef" hidden></button>
   </div>
   <p id="conflict" class="note" hidden></p>
+  <p id="prefLine" class="note" hidden><span id="prefTxt"></span> <button id="prefSkip" class="link" data-i="prefSkip"></button></p>
   <p id="toneLine" class="muted small"></p>
   <div id="plans"></div>
   <div class="actions">
@@ -140,6 +141,13 @@
     <button id="handBack" data-i="handBack"></button>
     <button id="useAsRef" data-i="useAsRef"></button>
   </div>
+  <button id="rememberBtn" class="link" data-i="rememberBtn"></button>
+  <div id="rememberBox" class="remember" hidden>
+    <p class="muted small" data-i="rememberIntro"></p>
+    <label id="remLockRow"><input id="remLock" type="checkbox" checked> <span id="remLockTxt"></span></label>
+    <label><input id="remTone" type="checkbox"> <span id="remToneTxt"></span></label>
+    <div class="actions"><button id="remCancel" data-i="cancel"></button><button id="remSave" class="primary" data-i="rememberSave"></button></div>
+  </div>
   <p class="muted small center" data-i="retouchNote"></p>
 </section>
 
@@ -165,10 +173,13 @@
     <button id="exportSummary" data-i="exportSummary"></button>
     <button id="clearData" class="danger" data-i="clearData"></button>
   </div>
+  <h2 data-i="myStyle"></h2>
+  <p id="prefSet" class="muted"></p>
+  <button id="prefClear" class="link" data-i="prefClear"></button>
   <p id="storage" class="muted"></p>
   <h2 data-i="limits"></h2>
   <p class="muted" data-i="limitsBody"></p>
-  <p class="muted small">Shotlist web prototype · v0.5 (real-person pose guide)</p>
+  <p class="muted small">Shotlist web prototype · v0.6 (memory-aligned: real-person guide, beach demo, remember my style)</p>
 </section>
 
 

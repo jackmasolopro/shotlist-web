@@ -205,3 +205,7 @@ button.link{background:none;padding:4px 0;min-height:0;color:var(--accent);text-
 .who.subject{display:flex;gap:12px;align-items:flex-start}
 .who.subject img{width:96px;aspect-ratio:3/4;object-fit:cover;border-radius:10px;flex:none;background:#000}
 .who .cue{color:var(--ink);font-weight:600;margin:4px 0 0}
+.remember { background: rgba(255,255,255,.06); border-radius: 14px; padding: 12px 14px; margin: 8px 0; }
+.remember label { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+#rememberBtn:not([hidden]) { display: block; margin: 6px auto 0; }
+#prefLine .link { margin-left: 6px; }

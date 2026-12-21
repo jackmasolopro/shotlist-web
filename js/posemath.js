@@ -197,7 +197,7 @@ export function handoffHint(lock, live) {
   return null;
 }
 
-const FRAMING_BODY = { full: { torso: 0.25, shoulders: 0.14, nose: 0.17 }, threeQuarter: { torso: 0.34, shoulders: 0.19, nose: 0.2 }, half: { torso: 0.5, shoulders: 0.28, nose: 0.25 } };
+const FRAMING_BODY = { full: { torso: 0.18, shoulders: 0.1, nose: 0.3 }, threeQuarter: { torso: 0.34, shoulders: 0.19, nose: 0.2 }, half: { torso: 0.5, shoulders: 0.28, nose: 0.25 } };
 /**
  * Rescales a real pose photo's joints (3:4 view space) so the person has the size a framing needs
  * (full body / knees up / half body), head at the usual height. Uses torso length, else shoulder width.
@@ -213,5 +213,12 @@ export function fitToFraming(joints, framing) {
   const top = joints.nose || sh;
   const out = {};
   for (const n in joints) out[n] = { x: 0.5 + (joints[n].x - top.x) * k, y: f.nose + (joints[n].y - top.y) * k };
+  // Full body: feet must land inside the frame with some room (shoes are the point), so shrink around the head if needed.
+  const feet = ['leftAnkle', 'rightAnkle'].map((n) => out[n]?.y).filter((v) => v != null);
+  const low = feet.length ? Math.max(...feet) : null;
+  if (framing === 'full' && low != null && low > 0.86) {
+    const z = (0.86 - f.nose) / (low - f.nose);
+    for (const n in out) out[n] = { x: 0.5 + (out[n].x - 0.5) * z, y: f.nose + (out[n].y - f.nose) * z };
+  }
   return out;
 }

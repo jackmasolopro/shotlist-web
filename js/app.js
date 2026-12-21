@@ -34,6 +34,8 @@ const S = {
   model: 'idle', detErr: 0, demo: false, demoTimer: 0, urls: [], review: null, wake: null, audio: null,
   spot: { frames: [], cur: 0, lock: null, shift: 0, res: null, sel: 0 },
   ref: null, // { sample, borrow: { pose, comp, tone } }
+  prefs: null, // remembered on this phone only: { lock, tone, bright }
+  prefSkip: false, // "Not this time": off for this round only, never written back
 };
 
 const ICONS = {
@@ -249,6 +251,7 @@ async function aiShoot() {
   unlockAudio(); askMotion();
   flash();
   S.spot = { ...S.spot, frames: [scanFrame()], cur: 0, shift: 0, sel: 0 };
+  if (S.prefs?.lock && !S.prefSkip && !S.spot.lock) { S.spot.lock = S.prefs.lock; S.spot.fromPref = true; }
   computePlans();
   showSheet('spot');
 }
@@ -365,6 +368,9 @@ function renderPlans() {
   for (const b of document.querySelectorAll('[data-borrow]')) { b.hidden = !ref; b.classList.toggle('on', !!ref?.borrow[b.dataset.borrow]); }
   $('refRemove').hidden = !ref;
   $('conflict').hidden = !sp.conflict; $('conflict').textContent = sp.conflict;
+  const usingPref = !!(sp.fromPref && S.prefs?.lock && sp.lock === S.prefs.lock);
+  $('prefLine').hidden = !usingPref;
+  if (usingPref) $('prefTxt').textContent = t('prefUsing', { what: t('lk_' + sp.lock) });
   if (r.low) {
     $('pins').innerHTML = ''; $('toneTag').hidden = true; $('toneLine').textContent = '';
     $('plans').innerHTML = `<div class="plan main"><div><b>${esc(t('justShoot'))}</b><small>${esc(t(r.reason === 'dark' ? 'lowDark' : 'lowUnsure'))}</small></div></div>`;
@@ -452,7 +458,7 @@ function setRef(sample) {
 
 // ---------- hand-off ----------
 function startHandoff(p) {
-  S.handoff = { plan: p, lock: S.spot.lock || (p.framing === 'full' ? 'full' : null), tone: S.spot.res.tone };
+  S.handoff = { plan: p, lock: S.spot.lock || (p.framing === 'full' ? 'full' : null), tone: (!S.prefSkip && S.prefs?.tone) || S.spot.res.tone };
   db.log('handoff', { round: S.round, lock: S.handoff.lock });
   showSheet(null);
   S.target = targetFor(p); S.matchLogged = false;
@@ -476,7 +482,8 @@ function handBack() {
   $('entry').hidden = false;
   setHint(undefined);
   drawOverlay();
-  S.spot = { frames: [], cur: 0, lock: S.spot.lock, shift: 0, res: null, sel: 0 };
+  S.spot = { frames: [], cur: 0, lock: S.spot.fromPref ? null : S.spot.lock, shift: 0, res: null, sel: 0 };
+  S.prefSkip = false;
   startRound();
 }
 
@@ -712,7 +719,7 @@ async function openReview(burstId, fresh = false) {
   const photos = await db.photosOf(burstId);
   const first = b.picks?.[0] ?? 0;
   S.review = { b, photos, first, cur: first, kept: new Set(b.kept || []), fresh, all: false };
-  $('adjBright').value = 0; $('adjWarm').value = TONE_WARM[b.tone] ?? 0;
+  $('adjBright').value = b.handoff && S.prefs?.tone && S.prefs.tone === b.tone ? (S.prefs.bright || 0) : 0; $('adjWarm').value = TONE_WARM[b.tone] ?? 0;
   $('revNote').textContent = fresh ? t('nailed') : t('recent');
   const thumbs = (list) => list.filter((i) => photos[i]).map((i) => `<button data-show="${i}"><img alt="" src="${url(photos[i].blob)}"></button>`).join('');
   const moments = (b.moments || []).filter((i) => photos[i]);
@@ -723,6 +730,7 @@ async function openReview(burstId, fresh = false) {
   $('allToggle').hidden = photos.length < 2;
   $('allToggle').textContent = t('allOriginals', { n: photos.length });
   $('handBack').hidden = !S.handoff;
+  $('rememberBtn').hidden = !!S.handoff; $('rememberBox').hidden = true;
   showSheet('review');
   await showPhoto(first);
 }
@@ -781,6 +789,30 @@ async function useAsRef() {
   await importFiles([f]);
 }
 
+// ---------- remember how this was shot (owner only, this phone only) ----------
+function openRemember() {
+  const b = S.review.b;
+  const lock = b.lock === 'full' || b.lock === 'half' || b.lock === 'noface' || b.lock === 'background' ? b.lock : null;
+  $('remLockRow').hidden = !lock; $('remLock').checked = !!lock;
+  if (lock) $('remLockTxt').textContent = t('remLock', { what: t('lk_' + lock) });
+  $('remToneTxt').textContent = t('remTone', { tone: t('tone_' + (b.tone || 'natural')) });
+  $('remTone').checked = false;
+  $('rememberBox').hidden = false; $('rememberBtn').hidden = true;
+}
+async function saveRemember() {
+  const b = S.review.b, lockOn = !$('remLockRow').hidden && $('remLock').checked, toneOn = $('remTone').checked;
+  if (!lockOn && !toneOn) { toast(t('nothingToRemember')); return; }
+  S.prefs = { ...(S.prefs || {}), ...(lockOn ? { lock: b.lock } : {}), ...(toneOn ? { tone: b.tone || 'natural', bright: +$('adjBright').value } : {}) };
+  await db.put('kv', S.prefs, 'prefs');
+  db.log('pref_saved', { lock: lockOn, tone: toneOn });
+  $('rememberBox').hidden = true; $('rememberBtn').hidden = false;
+  toast(t('rememberedToast'));
+}
+function prefText() {
+  const p = S.prefs; if (!p) return t('prefNone');
+  return [p.lock ? t('remLock', { what: t('lk_' + p.lock) }) : '', p.tone ? t('remTone', { tone: t('tone_' + p.tone) }) : ''].filter(Boolean).join(' · ');
+}
+
 function closeSheets() { showSheet(null); }
 
 // ---------- settings ----------
@@ -788,6 +820,7 @@ const fmtMs = (ms) => (ms == null ? '–' : (ms / 1000).toFixed(1) + ' s');
 const pct = (x) => (x == null ? '–' : Math.round(x * 100) + '%');
 
 async function renderSettings() {
+  $('prefSet').textContent = prefText(); $('prefClear').hidden = !S.prefs;
   $('setLang').value = S.settings.lang;
   $('setTest').checked = S.settings.test;
   $('setSound').checked = S.settings.sound;
@@ -862,8 +895,13 @@ function bind() {
   $('scanBtn').onclick = scan;
   $('scanStop').onclick = () => { S.stop = true; };
   $('plans').addEventListener('click', (e) => { const p = e.target.closest('[data-plan]'); if (p) { S.spot.sel = +p.dataset.plan; renderPlans(); } });
-  for (const b of document.querySelectorAll('[data-lock]')) b.onclick = () => { S.spot.lock = S.spot.lock === b.dataset.lock ? null : b.dataset.lock; S.spot.shift = 0; computePlans(); };
+  for (const b of document.querySelectorAll('[data-lock]')) b.onclick = () => { S.spot.lock = S.spot.lock === b.dataset.lock ? null : b.dataset.lock; S.spot.fromPref = false; S.spot.shift = 0; computePlans(); };
   $('another').onclick = () => { S.spot.shift++; computePlans(); };
+  $('rememberBtn').onclick = openRemember;
+  $('remCancel').onclick = () => { $('rememberBox').hidden = true; $('rememberBtn').hidden = false; };
+  $('remSave').onclick = saveRemember;
+  $('prefSkip').onclick = () => { S.prefSkip = true; S.spot.lock = null; S.spot.fromPref = false; db.log('pref_skip', { round: S.round }); toast(t('prefSkipped')); computePlans(); };
+  $('prefClear').onclick = async () => { S.prefs = null; await db.del('kv', 'prefs'); db.log('pref_cleared', {}); toast(t('prefCleared')); renderSettings(); };
   $('usePlan').onclick = usePlan;
   $('briefBack').onclick = () => showSheet('spot');
   $('goHandoff').onclick = () => startHandoff(S.pending);
@@ -916,7 +954,7 @@ function bind() {
   let armed = 0;
   $('clearData').onclick = async () => {
     if (Date.now() - armed > 4000) { armed = Date.now(); toast(t('clearConfirm'), 4000); return; }
-    await db.clearAll(); armed = 0; S.ref = null; toast(t('saved')); renderSettings(); updateGalleryThumb();
+    await db.clearAll(); armed = 0; S.ref = null; S.prefs = null; toast(t('saved')); renderSettings(); updateGalleryThumb();
   };
 }
 
@@ -929,6 +967,7 @@ async function init() {
     if (s) { S.settings.lang = s.lang ?? 'auto'; S.settings.test = !!s.test; S.settings.sound = s.sound ?? true; S.settings.burst = s.burst ?? 6; }
   } catch {}
   S.settings.burst = Math.min(8, Math.max(4, S.settings.burst));
+  try { S.prefs = (await db.get('kv', 'prefs')) || null; } catch {}
   setLang(detectLang(S.settings.lang));
   applyTexts();
   bind();
