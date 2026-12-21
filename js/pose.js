@@ -3,7 +3,10 @@
 import { fromMediaPipe } from './posemath.js';
 
 const base = new URL('../vendor/', import.meta.url).href;
-let mp, fileset, video, still, face;
+let mp, fileset, video, still, face, cpuOnly = false;
+
+/** Some browsers create the GPU detector but then fail on every frame; switch to CPU and rebuild. */
+export function useCPU() { cpuOnly = true; video = null; still = null; face = null; }
 
 async function lib() {
   mp ??= await import(base + 'mediapipe/vision_bundle.mjs');
@@ -13,7 +16,7 @@ async function lib() {
 
 async function make(Task, model, runningMode, extra = {}) {
   const m = await lib();
-  for (const delegate of ['GPU', 'CPU']) {
+  for (const delegate of cpuOnly ? ['CPU'] : ['GPU', 'CPU']) {
     try {
       return await m[Task].createFromOptions(fileset, {
         baseOptions: { modelAssetPath: base + 'models/' + model, delegate },

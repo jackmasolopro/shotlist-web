@@ -1,5 +1,8 @@
 // English is the default; Simplified Chinese when the browser prefers zh. Overridable in Settings.
 const en = {
+  tryDemo: 'Try it with a demo scene',
+  camNone: 'No camera found on this device.',
+  demoBadge: 'Demo scene',
   modePhoto: 'Photo', modeSample: 'Copy a shot', modeCompose: 'Help me frame',
   pickPose: 'Pick a pose to copy',
   pickSampleHint: 'Pick a pose below or import a sample',
@@ -29,7 +32,7 @@ const en = {
   loadingModel: 'Loading on-device pose model…',
   modelFailed: 'Pose model failed to load. Overlay and manual shutter still work.',
   camStarting: 'Starting camera…',
-  camDenied: 'Camera blocked. Allow camera access for this site in your browser settings, then reload.',
+  camDenied: 'Camera blocked. Allow camera access for this site in your browser settings and reload, or open the link in Safari / Chrome if you are inside another app.',
   camNeedsHttps: 'The camera needs a secure (https) link.',
   noPersonInSample: 'No person found in this sample. Overlay only: shoot manually.',
   armOverlay: 'Overlay',
@@ -103,6 +106,9 @@ const en = {
 };
 
 const zh = {
+  tryDemo: '用演示画面试用',
+  camNone: '这台设备没有找到摄像头。',
+  demoBadge: '演示画面',
   modePhoto: '拍照', modeSample: '照样片拍', modeCompose: '帮我构图',
   pickPose: '选一个要照着拍的姿势',
   pickSampleHint: '从下面选姿势，或导入样片',
@@ -132,7 +138,7 @@ const zh = {
   loadingModel: '正在加载端侧姿势模型…',
   modelFailed: '姿势模型加载失败，叠图和手动快门仍可用。',
   camStarting: '正在打开相机…',
-  camDenied: '相机被拦截。请在浏览器设置里允许本网站使用相机，然后刷新。',
+  camDenied: '相机被拦截。请在浏览器设置里允许本网站使用相机后刷新；如果是在微信、Instagram 等 App 里打开的，请改用 Safari 或 Chrome 打开。',
   camNeedsHttps: '相机需要安全（https）链接。',
   noPersonInSample: '样片里没找到人，只能叠图，请手动拍。',
   armOverlay: '叠图模式',

@@ -22,7 +22,7 @@ const S = {
   round: null, roundTs: 0, shot: false, firstAligned: false, firstPerson: false,
   stream: null, raf: 0, lastDetect: 0, lastScene: 0, alignedSince: null, busy: false,
   smoother: new JointSmoother(), hints: new HintStabilizer(),
-  model: 'idle', urls: [], trayUrls: [], review: null, wake: null, audio: null, scene: null,
+  model: 'idle', detErr: 0, demo: false, demoTimer: 0, urls: [], trayUrls: [], review: null, wake: null, audio: null, scene: null,
 };
 
 const ICONS = {
@@ -71,7 +71,8 @@ const url = (blob, list = S.urls) => { const u = URL.createObjectURL(blob); list
 // ---------- camera ----------
 async function startStream() {
   if (S.stream) return true;
-  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) { camMsg(t('camNeedsHttps')); return false; }
+  if (S.demo) return startDemo();
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) { camMsg(t('camNeedsHttps'), true); return false; }
   camMsg(t('camStarting'));
   try {
     S.stream = await navigator.mediaDevices.getUserMedia({
@@ -80,7 +81,7 @@ async function startStream() {
     });
   } catch (e) {
     console.warn(e);
-    camMsg(t('camDenied'));
+    camMsg(t(e?.name === 'NotFoundError' || e?.name === 'OverconstrainedError' ? 'camNone' : 'camDenied'), true);
     return false;
   }
   const track = S.stream.getVideoTracks()[0];
@@ -100,13 +101,58 @@ async function startStream() {
 }
 
 function stopStream() {
+  clearInterval(S.demoTimer);
   S.stream?.getTracks().forEach((tr) => tr.stop());
   S.stream = null;
   $('video').srcObject = null;
   S.wake?.release?.().catch(() => {}); S.wake = null;
 }
 
-function camMsg(m) { $('camMsg').textContent = m; $('camMsg').hidden = !m; }
+/** Shows a camera message; with offerDemo, adds a button to try the app on a built-in demo scene. */
+function camMsg(m, offerDemo = false) {
+  const el = $('camMsg');
+  el.hidden = !m;
+  el.innerHTML = esc(m) + (offerDemo && HTMLCanvasElement.prototype.captureStream ? `<button id="demoBtn" class="primary">${esc(t('tryDemo'))}</button>` : '');
+  $('demoBtn')?.addEventListener('click', () => { S.demo = true; startStream().then((ok) => ok && demoSample()); });
+}
+
+/** No camera (desktop without webcam, blocked in-app browser…): feed a still demo scene as the camera. */
+async function startDemo() {
+  const img = new Image();
+  img.src = 'demo/demo.jpg';
+  await img.decode();
+  const c = document.createElement('canvas');
+  c.width = 720; c.height = 960;
+  const ctx = c.getContext('2d');
+  let f = 0;
+  const draw = () => { // a slow, slight sway so it behaves like a live feed
+    const k = 1 + 0.01 * Math.sin(f / 20), dx = 6 * Math.sin(f++ / 35);
+    ctx.fillStyle = '#121216'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(img, dx - (k - 1) * 360, -(k - 1) * 480, 720 * k, 960 * k);
+  };
+  draw();
+  S.demoTimer = setInterval(draw, 33);
+  S.stream = c.captureStream(30);
+  S.mirror = false;
+  $('vf').classList.remove('mirror');
+  const v = $('video');
+  v.srcObject = S.stream;
+  await v.play().catch(() => {});
+  if (!v.videoWidth) await new Promise((r) => v.addEventListener('loadedmetadata', r, { once: true }));
+  camMsg('');
+  $('demoBadge').hidden = false;
+  sizeOverlay();
+  db.log('demo_mode', {});
+  return true;
+}
+
+/** In demo mode, add the demo scene as a sample once so "Copy a shot" works end to end. */
+async function demoSample() {
+  if (await db.get('kv', 'demoSample')) return;
+  await db.put('kv', true, 'demoSample');
+  const blob = await (await fetch('demo/demo.jpg')).blob();
+  await importFiles([new File([blob], 'demo.jpg', { type: 'image/jpeg' })]);
+}
 
 /** The viewfinder shows exactly the 3:4 photo area, sized to fit the screen (portrait phone or wide laptop). */
 function sizeOverlay() {
@@ -310,7 +356,12 @@ function loop() {
     if (now - S.lastDetect < DETECT_EVERY_MS) return;
     S.lastDetect = now;
     let raw = null;
-    try { raw = pose.detectVideo(cropFrame($('video'), S.det ??= document.createElement('canvas'), 480)); } catch (e) { console.warn(e); return; }
+    try { raw = pose.detectVideo(cropFrame($('video'), S.det ??= document.createElement('canvas'), 480)); S.detErr = 0; }
+    catch (e) {
+      console.warn(e);
+      if (++S.detErr >= 5) { S.detErr = 0; pose.useCPU(); S.model = 'idle'; ensureModel(); }
+      return;
+    }
     const live = S.smoother.update(raw);
     const res = align(S.target, live);
     S.limb = res.hint === 'matchPose' ? worstLimb(S.target, live) : null;
@@ -673,7 +724,8 @@ function bind() {
   });
   for (const b of document.querySelectorAll('[data-mode]')) b.onclick = () => setMode(b.dataset.mode);
   $('shutter').onclick = shutter;
-  $('flipBtn').onclick = async () => { S.facing = S.facing === 'environment' ? 'user' : 'environment'; stopStream(); await startStream(); };
+  $('flipBtn').onclick = async () => {
+    if (S.demo) return; S.facing = S.facing === 'environment' ? 'user' : 'environment'; stopStream(); await startStream(); };
   $('autoToggle').onclick = () => { S.auto = !S.auto; renderAuto(); db.log('auto_toggle', { round: S.round, auto: S.auto }); };
   $('opacity').oninput = (e) => { $('overlayImg').style.opacity = e.target.value / 100; };
   $('refCard').onclick = () => { $('refCard').classList.toggle('big'); db.log('ref_toggle', { round: S.round }); };
