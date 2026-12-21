@@ -77,19 +77,26 @@ export function align(target, live) {
   const shapeScore = Math.max(0, 1 - shapeErr / 0.6);
   const score = 0.35 * posScore + 0.3 * scaleScore + 0.35 * shapeScore;
 
+  // PRD v3 §7.2: show only the first unmet item, in this order: distance -> left/right -> pose.
+  // (Camera height and level come from the device, so the app slots them in between.)
   const scaleDef = Math.abs(Math.log(ratio)) / Math.log(TOL.scale);
   const posDef = Math.max(Math.abs(dx), Math.abs(dy)) / TOL.pos;
   const shapeDef = (1 - shapeScore) / TOL.shape;
-  const worst = Math.max(scaleDef, posDef, shapeDef);
-  if (worst <= 1) return { score, hint: null };
-  let hint;
-  if (worst === scaleDef) hint = ratio > 1 ? 'stepBack' : 'stepCloser';
-  else if (worst === posDef) {
+  let hint = null;
+  if (scaleDef > 1) hint = ratio > 1 ? 'stepBack' : 'stepCloser';
+  else if (posDef > 1) {
     // Subject sits right of target -> pan the phone right to bring them left.
     if (Math.abs(dx) >= Math.abs(dy)) hint = dx > 0 ? 'aimRight' : 'aimLeft';
     else hint = dy > 0 ? 'aimDown' : 'aimUp';
-  } else hint = 'matchPose';
+  } else if (shapeDef > 1) hint = 'matchPose';
   return { score, hint };
+}
+
+/** Scales joints about (cx, top) so a pose can be shown full body, three-quarter or half body. */
+export function frameJoints(joints, scale, anchorY = 0.1) {
+  const out = {};
+  for (const k in joints) out[k] = { x: 0.5 + (joints[k].x - 0.5) * scale, y: anchorY + (joints[k].y - anchorY) * scale };
+  return out;
 }
 
 /** Smooths live joints so the overlay and score don't jitter. */

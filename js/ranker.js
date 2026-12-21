@@ -17,25 +17,34 @@ export function sharpness(gray, w, h) {
 }
 
 /**
- * scores: [{pose: 0..1|null, sharpness: number, face: 0..1|null}]
- * Fills .total and returns sorted indices of the 1–3 recommended takes.
+ * PRD v3 §7.3 ranking: locked elements complete -> eyes open -> sharp -> pose match.
+ * scores: [{lock: 0|1|null, face: 0..1|null, sharpness, pose: 0..1|null}]. Fills .total; returns indices best first.
+ * Never scores skin tone, body shape or looks.
  */
-export function rank(scores, hasTarget) {
+export function rank(scores) {
   if (!scores.length) return [];
   const maxSharp = Math.max(...scores.map((s) => s.sharpness), 1e-6);
   for (const s of scores) {
-    const sharp = s.sharpness / maxSharp;
-    const face = s.face ?? 0.3; // missing face counts against (turned away / blurred)
-    s.total = hasTarget ? 0.45 * (s.pose ?? 0) + 0.25 * sharp + 0.3 * face : 0.45 * sharp + 0.55 * face;
+    s.total = 0.4 * (s.lock ?? 1) + 0.25 * (s.face ?? 0.3) + 0.2 * (s.sharpness / maxSharp) + 0.15 * (s.pose ?? 0.5);
   }
-  const order = scores.map((_, i) => i).sort((a, b) => scores[b].total - scores[a].total);
-  const best = scores[order[0]].total;
-  const picks = [order[0]];
-  for (const i of order.slice(1)) {
-    if (picks.length >= 3 || scores[i].total < best - 0.08) continue;
-    // Skip a frame right next to an existing pick: near-duplicate in a short burst.
-    if (picks.some((p) => Math.abs(p - i) === 1) && scores[i].total < best - 0.02) continue;
-    picks.push(i);
-  }
-  return picks.sort((a, b) => a - b);
+  return scores.map((_, i) => i).sort((a, b) => scores[b].total - scores[a].total || a - b);
+}
+
+/** Does a frame contain what the user locked? full = head to both ankles inside; half = face and shoulders. */
+export function lockOk(lock, joints) {
+  if (!lock) return null;
+  if (!joints) return 0;
+  const inside = (k) => joints[k] && joints[k].y > 0.01 && joints[k].y < 0.985 && joints[k].x > 0.01 && joints[k].x < 0.99;
+  if (lock === 'full') return inside('nose') && inside('leftAnkle') && inside('rightAnkle') ? 1 : 0;
+  if (lock === 'half') return inside('nose') && inside('leftShoulder') && inside('rightShoulder') ? 1 : 0;
+  return null;
+}
+
+/** Gains for a neutral, natural correction: grey-world white balance and exposure, gently clamped. */
+export function autoGains(r, g, b) {
+  const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+  const avg = (r + g + b) / 3;
+  const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+  const exp = clamp(118 / Math.max(lum, 1), 0.85, 1.35);
+  return [r, g, b].map((c) => clamp(avg / Math.max(c, 1), 0.88, 1.12) * exp);
 }

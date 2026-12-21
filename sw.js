@@ -1,7 +1,7 @@
 // Offline cache. Same-origin files only; the app makes no other network requests.
-const V = 'shotlist-v3';
+const V = 'shotlist-v4';
 const SHELL = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icons/icon.svg',
-  'js/app.js', 'js/i18n.js', 'js/packs.js', 'js/posemath.js', 'js/ranker.js', 'js/metrics.js', 'js/store.js', 'js/pose.js', 'js/scene.js'];
+  'js/app.js', 'js/i18n.js', 'js/packs.js', 'js/posemath.js', 'js/ranker.js', 'js/metrics.js', 'js/store.js', 'js/pose.js', 'js/spot.js'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => {

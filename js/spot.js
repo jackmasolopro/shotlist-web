@@ -1,0 +1,70 @@
+// "Find my spot" on-device rules (PRD v3 §7.1, the no-cloud fallback): 1 main plan + 2 alternatives.
+// Input: a small grayscale scene photo. Pure and deterministic, unit-tested.
+
+const COLS = [{ x: 1 / 3, side: 'left' }, { x: 1 / 2, side: 'centre' }, { x: 2 / 3, side: 'right' }];
+const FRAMINGS = ['full', 'threeQuarter', 'half'];
+
+function stats(gray, w, h, x0, x1, y0, y1) {
+  let sum = 0, edge = 0, n = 0;
+  for (let y = Math.max(1, y0); y < Math.min(h - 1, y1); y++) {
+    for (let x = Math.max(1, x0); x < Math.min(w - 1, x1); x++) {
+      const i = y * w + x, v = gray[i];
+      sum += v; n++;
+      edge += Math.abs(v - gray[i + 1]) + Math.abs(v - gray[i + w]);
+    }
+  }
+  return { mean: n ? sum / n : 0, clutter: n ? edge / n : 0 };
+}
+
+const lightScore = (m) => (m < 50 ? 0.1 : m > 225 ? 0.3 : 1 - Math.abs(m - 145) / 145);
+
+/**
+ * Returns {low: true} when it can't say anything useful (too dark), else {plans: [main, alt, alt]}.
+ * lock: null | 'full' | 'half'. shift: "Show another" offset.
+ */
+export function findSpot(gray, w, h, { lock = null, shift = 0 } = {}) {
+  const all = stats(gray, w, h, 0, w, 0, h);
+  if (all.mean < 40) return { low: true, reason: 'dark' };
+  const sky = stats(gray, w, h, 0, w, 0, Math.round(h * 0.25)).mean;
+  const cols = COLS.map((c) => {
+    const x0 = Math.round((c.x - 0.17) * w), x1 = Math.round((c.x + 0.17) * w);
+    const body = stats(gray, w, h, x0, x1, Math.round(h * 0.2), Math.round(h * 0.95));
+    return { ...c, light: lightScore(body.mean), clutter: body.clutter, mean: body.mean };
+  });
+  const maxClutter = Math.max(...cols.map((c) => c.clutter), 1);
+  const busy = all.clutter > 18;
+  const framings = lock === 'full' ? ['full'] : lock === 'half' ? ['half'] : FRAMINGS;
+  const cand = [];
+  for (const c of cols) {
+    for (const f of framings) {
+      const clean = 1 - c.clutter / maxClutter;
+      // Busy background -> frame tighter; clean background -> show more.
+      const fit = f === 'full' ? (busy ? 0.2 : 0.6) : f === 'half' ? (busy ? 0.6 : 0.3) : 0.45;
+      const centreBonus = c.side === 'centre' ? 0.05 : 0;
+      cand.push({ col: c, framing: f, score: 0.5 * c.light + 0.3 * clean + 0.2 * fit + centreBonus });
+    }
+  }
+  cand.sort((a, b) => b.score - a.score || a.col.x - b.col.x);
+  // Main plan = best; alternatives must differ from it and each other, preferring a new spot and a new framing.
+  const picked = [cand[0]];
+  const rest = cand.slice(1).map((c) => ({ c, adj: c.score - (c.col === cand[0].col ? 0.2 : 0) - (c.framing === cand[0].framing ? 0.12 : 0) }))
+    .sort((a, b) => b.adj - a.adj);
+  for (const { c } of rest) {
+    if (picked.length >= 3 + shift) break;
+    if (picked.some((p) => p.col === c.col && p.framing === c.framing)) continue;
+    if (picked.length > 1 && picked.slice(1).some((p) => p.col === c.col) && rest.some(({ c: d }) => !picked.some((p) => p.col === d.col))) continue;
+    picked.push(c);
+  }
+  const rot = picked.slice(shift % picked.length).concat(picked.slice(0, shift % picked.length)).slice(0, 3);
+  const confidence = Math.max(0, Math.min(1, rot[0].score));
+  if (confidence < 0.35) return { low: true, reason: 'unsure' };
+  return { plans: rot.map((c) => plan(c, sky, all.mean)), confidence };
+}
+
+function plan(cand, sky, mean) {
+  const c = cand.col, f = cand.framing;
+  const height = f === 'full' ? (sky > mean + 25 ? 'crouch' : 'waist') : 'chest';
+  const pose = f === 'half' ? (c.side === 'left' ? 'cafe-seated' : 'half-hair') : f === 'threeQuarter' ? (c.side === 'centre' ? 'standing-full' : 'wall-lean') : c.side === 'centre' ? 'standing-full' : 'walk-lookback';
+  const why = c.light > 0.75 ? 'whyLight' : c.clutter < 12 ? 'whyClean' : f === 'half' ? 'whyBusy' : 'whySpace';
+  return { x: c.x, side: c.side, framing: f, height, pose, why, distance: f === 'full' ? 'far' : f === 'half' ? 'close' : 'mid' };
+}
