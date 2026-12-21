@@ -17,58 +17,55 @@
 </head>
 <body>
 
-<section id="home" class="screen">
+<section id="camera" class="cam">
+  <div id="vf" class="vf">
+    <video id="video" playsinline muted autoplay></video>
+    <img id="overlayImg" alt="" class="overlay-img" hidden>
+    <canvas id="overlay"></canvas>
+  </div>
+  <div class="cam-top">
+    <span id="armBadge" class="arm"></span>
+    <button id="autoToggle" class="pill" hidden></button>
+    <button id="btnSettings" class="round" data-icon="gear" aria-label="Settings"></button>
+  </div>
+  <button id="refCard" class="ref-card" hidden><img id="refImg" alt=""></button>
+  <div id="hint" class="hint" hidden></div>
+  <div id="flash" class="flash"></div>
+  <p id="camMsg" class="cam-msg" hidden></p>
+  <div class="cam-bottom">
+    <div id="sugg" class="sugg" hidden></div>
+    <div id="tray" class="tray" hidden>
+      <div class="tray-head"><b data-i="pickPose"></b><label id="opacityWrap" class="opacity" hidden><span data-i="opacity"></span><input id="opacity" type="range" min="10" max="80" value="45"></label></div>
+      <div id="trayCards" class="tray-cards"></div>
+    </div>
+    <div class="modes" role="tablist">
+      <button data-mode="sample" data-i="modeSample"></button>
+      <button data-mode="photo" data-i="modePhoto"></button>
+      <button data-mode="compose" data-i="modeCompose"></button>
+    </div>
+    <div class="row">
+      <button id="galleryBtn" class="gthumb" aria-label="Gallery"></button>
+      <button id="shutter" class="shutter" aria-label="Shutter">
+        <svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" class="track"/><circle id="ring" cx="18" cy="18" r="16" pathLength="100" class="ring"/></svg>
+      </button>
+      <button id="flipBtn" class="round big" data-icon="flip" aria-label="Switch camera"></button>
+    </div>
+  </div>
+  <input id="fileInput" type="file" accept="image/*" multiple hidden>
+</section>
+
+<section id="gallery" class="screen sheet" hidden>
   <header class="bar">
-    <h1>Shotlist</h1>
-    <button id="btnSettings" class="icon-btn" data-icon="gear" aria-label="Settings"></button>
+    <button id="galBack" class="icon-btn" data-icon="back" aria-label="Back"></button>
+    <h1 data-i="recent"></h1>
   </header>
-  <p class="tagline" data-i="tagline"></p>
-  <label class="import">
-    <input id="fileInput" type="file" accept="image/*" multiple hidden>
-    <span class="plus" data-icon="plus"></span>
-    <span><b data-i="importSample"></b><small data-i="importHint"></small></span>
-  </label>
-  <div id="samplesWrap" hidden>
-    <h2 data-i="yourSamples"></h2>
-    <div id="samples" class="grid"></div>
-  </div>
-  <h2 data-i="shotPacks"></h2>
-  <div id="packs" class="grid"></div>
-  <div id="recentWrap" hidden>
-    <h2 data-i="recent"></h2>
-    <div id="recent" class="grid"></div>
-  </div>
+  <div id="recent" class="grid"></div>
+  <p id="galEmpty" class="muted" data-i="noShots" hidden></p>
   <p class="privacy" data-i="privacy"></p>
   <p id="installTip" class="privacy" data-i="install" hidden></p>
 </section>
 
-<section id="camera" class="screen cam" hidden>
-  <div class="cam-top">
-    <button id="camBack" class="icon-btn" data-icon="back" aria-label="Back"></button>
-    <span id="armBadge" class="arm"></span>
-    <button id="autoToggle" class="pill"></button>
-  </div>
-  <div class="vf-wrap">
-    <div id="vf" class="vf">
-      <video id="video" playsinline muted autoplay></video>
-      <img id="overlayImg" alt="" class="overlay-img">
-      <canvas id="overlay"></canvas>
-      <img id="refThumb" alt="" class="ref-thumb" hidden>
-      <div id="hint" class="hint"></div>
-      <div id="flash" class="flash"></div>
-      <p id="camMsg" class="cam-msg" hidden></p>
-    </div>
-  </div>
-  <div class="cam-bottom">
-    <label id="opacityWrap" class="opacity"><span data-i="opacity"></span><input id="opacity" type="range" min="0" max="70" value="30"></label>
-    <button id="shutter" class="shutter" aria-label="Shutter">
-      <svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" class="track"/><circle id="ring" cx="18" cy="18" r="16" pathLength="100" class="ring"/></svg>
-    </button>
-    <span class="spacer"></span>
-  </div>
-</section>
-
-<section id="review" class="screen" hidden>
+<section id="review" class="screen sheet" hidden>
   <header class="bar">
     <button id="revBack" class="icon-btn" data-icon="back" aria-label="Back"></button>
     <h1 id="revNote"></h1>
@@ -78,11 +75,12 @@
   <div class="actions">
     <button id="saveKept" class="primary"></button>
     <button id="retake" data-i="retake"></button>
+    <button id="useAsSample" data-i="useAsSample"></button>
     <button id="revDone" data-i="done"></button>
   </div>
 </section>
 
-<section id="settings" class="screen" hidden>
+<section id="settings" class="screen sheet" hidden>
   <header class="bar">
     <button id="setBack" class="icon-btn" data-icon="back" aria-label="Back"></button>
     <h1 data-i="settings"></h1>

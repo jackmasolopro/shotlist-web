@@ -138,3 +138,39 @@ export function fromMediaPipe(lms, minVis = 0.65) {
   const root = mid('leftHip', 'rightHip'); if (root) j.root = root;
   return Object.keys(j).length >= 4 ? j : null;
 }
+
+const LIMBS = {
+  leftArm: ['leftShoulder', 'leftElbow', 'leftWrist'], rightArm: ['rightShoulder', 'rightElbow', 'rightWrist'],
+  leftLeg: ['leftHip', 'leftKnee', 'leftAnkle'], rightLeg: ['rightHip', 'rightKnee', 'rightAnkle'],
+};
+export const LIMB_JOINTS = LIMBS;
+
+/**
+ * Which limb differs most in direction between target and live (radians summed over its two segments).
+ * Used when the overall position and size are fine but the pose isn't, so the hint can say which arm or leg.
+ */
+export function worstLimb(target, live) {
+  if (!target || !live) return null;
+  let best = null, bestErr = 0.35; // ignore differences under ~20 degrees
+  for (const [name, [a, b, c]] of Object.entries(LIMBS)) {
+    let err = 0, n = 0;
+    for (const [p, q] of [[a, b], [b, c]]) {
+      if (!target[p] || !target[q] || !live[p] || !live[q]) continue;
+      const ta = Math.atan2(target[q].y - target[p].y, target[q].x - target[p].x);
+      const la = Math.atan2(live[q].y - live[p].y, live[q].x - live[p].x);
+      let d = Math.abs(ta - la); if (d > Math.PI) d = 2 * Math.PI - d;
+      err += d; n++;
+    }
+    if (n && err / n > bestErr) { bestErr = err / n; best = name; }
+  }
+  return best;
+}
+
+/** Shifts all joints horizontally so their centroid sits at x (used to place a pose on a thirds line). */
+export function placeAt(joints, x) {
+  const pts = Object.values(joints);
+  const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length;
+  const out = {};
+  for (const k in joints) out[k] = { x: joints[k].x + (x - cx), y: joints[k].y };
+  return out;
+}

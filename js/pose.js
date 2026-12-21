@@ -45,9 +45,21 @@ export function detectVideo(el) {
 
 /** Detects joints in a still image/canvas (sample import, burst ranking). */
 export async function detectImage(img) {
-  still ??= make('PoseLandmarker', POSE, 'IMAGE', { numPoses: 1 });
+  return (await detectWithMask(img, false)).joints;
+}
+
+/** Joints plus a person mask (Float32 0..1, mask.w x mask.h) for cutting the person out of a sample. */
+export async function detectWithMask(img, wantMask = true) {
+  still ??= make('PoseLandmarker', POSE, 'IMAGE', { numPoses: 1, outputSegmentationMasks: true });
   const d = await still;
-  return fromMediaPipe(d.detect(img).landmarks?.[0]);
+  const r = d.detect(img);
+  let mask = null;
+  const m = r.segmentationMasks?.[0];
+  if (m) {
+    if (wantMask) mask = { w: m.width, h: m.height, data: m.getAsFloat32Array().slice() };
+    m.close();
+  }
+  return { joints: fromMediaPipe(r.landmarks?.[0]), mask };
 }
 
 /** Eyes-open score 0..1 from face blendshapes, or null if no face. Never scores looks. */
