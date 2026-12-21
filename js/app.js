@@ -68,7 +68,24 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 function showSheet(id) {
   for (const s of document.querySelectorAll('.sheet')) s.hidden = s.id !== id;
-  document.body.classList.toggle('sheet-open', !!id);
+  // Panels (AI plans, the brief) slide over the camera; full sheets (review, gallery, settings) cover it.
+  const panel = !!id && $(id).classList.contains('panel');
+  document.body.classList.toggle('sheet-open', !!id && !panel);
+  document.body.classList.toggle('panel-open', panel);
+  $('sceneLayer').hidden = !panel;
+  requestAnimationFrame(fitVf);
+}
+
+/** With a panel open, shrink and lift the viewfinder so the whole scene stays visible above it. */
+function fitVf() {
+  const vf = $('vf'), open = document.body.classList.contains('panel-open');
+  const panel = open && [...document.querySelectorAll('.sheet.panel')].find((x) => !x.hidden);
+  if (!panel) { vf.style.transform = ''; vf.style.setProperty('--inv', 1); return; }
+  const top = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0) + 10;
+  const avail = innerHeight - panel.offsetHeight - top - 10;
+  const k = Math.min(1, avail / vf.offsetHeight);
+  vf.style.transform = `translateY(${top - vf.offsetTop}px) scale(${k.toFixed(3)})`;
+  vf.style.setProperty('--inv', (1 / k).toFixed(3));
 }
 const camVisible = () => !document.body.classList.contains('sheet-open');
 
@@ -353,8 +370,8 @@ const planBody = (p) => `${t('ht_' + p.height)} ${t('ds_' + p.distance)} ${t('wh
 
 function pinsHTML(p, i, main) {
   const y = p.framing === 'half' ? 45 : 62;
-  return `<span class="pin ${main ? '' : 'alt'}" style="left:${viewX(p.x) * 100}%;top:${y}%">${icon('person')}<b>${i + 1}</b></span>` +
-    (main ? `<span class="pin shoot" style="left:${viewX(p.shootFrom.x) * 100}%;top:${p.shootFrom.y * 100}%">${icon('camera')}</span>` : '');
+  return `<span class="pin ${main ? '' : 'alt'}" style="left:${viewX(p.x) * 100}%;top:${y}%">${icon('person')}<b>${main ? esc(t('standHere')) : i + 1}</b></span>` +
+    (main ? `<span class="pin shoot" style="left:${viewX(p.shootFrom.x) * 100}%;top:${Math.min(p.shootFrom.y, 0.93) * 100}%">${icon('camera')}<b>${esc(t('shootHere'))}</b></span>` : '');
 }
 
 function renderPlans() {
@@ -382,14 +399,18 @@ function renderPlans() {
   // Tone is a mock-up on the scene photo, kept apart from the real viewfinder.
   $('sceneImg').style.filter = r.tone === 'warm' ? 'sepia(.18) saturate(1.1)' : r.tone === 'cool' ? 'hue-rotate(-8deg) saturate(.95) brightness(1.02)' : 'none';
   $('toneTag').hidden = false; $('toneTag').textContent = t('mockTag');
-  $('toneLine').textContent = t('toneLine', { tone: t('tone_' + r.tone) });
+  $('toneLine').innerHTML = `<i class="sw ${r.tone}"></i>${esc(t('toneLine', { tone: t('tone_' + r.tone) }))}`;
   $('plans').innerHTML = r.plans.map((p, i) => `
-    <button class="plan ${i === sp.sel ? 'main' : ''}" data-plan="${i}">
-      <span class="n ${i ? 'alt' : ''}">${i + 1}</span>
+    <button class="plan ${i === sp.sel ? 'main' : ''}" data-plan="${i}" aria-pressed="${i === sp.sel}">
       <img alt="" src="${poseThumb(p)}">
-      <span><b>${esc(planTitle(p))}</b><small>${esc(planBody(p))}</small>${i ? '' : `<em>${esc(t('mainPlan'))}</em>`}</span>
+      <span class="pt"><span class="tag ${i ? '' : 'top'}">${i ? esc(t('altPlan', { n: i + 1 })) : esc(t('mainPlan'))}</span>
+        <b>${esc(poseName(p))}</b>
+        <small>${esc(t('at_' + viewSide(p)))} · ${esc(t('fr_' + p.framing))}</small>
+        <small class="why">${esc(t('why'))}${esc(t(p.why))}</small></span>
     </button>`).join('');
+  $('plans').querySelector('.main')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   $('usePlan').textContent = t('seePositions');
+  requestAnimationFrame(fitVf);
   requestAnimationFrame(() => paintSceneGhost($('sceneGhost'), $('sceneImg'), p0));
 }
 
@@ -399,9 +420,7 @@ function usePlan() {
   const p = r.plans[sp.sel];
   db.log('plan_used', { round: S.round, idx: sp.sel, framing: p.framing, side: p.side, lock: sp.lock, ref: !!S.ref });
   // Show both people where they go before the phone changes hands.
-  $('briefImg').src = sp.frames[sp.cur].full;
-  $('briefImg').classList.toggle('mirror', S.mirror);
-  $('briefPins').innerHTML = pinsHTML(p, sp.sel, true);
+  $('pins').innerHTML = pinsHTML(p, sp.sel, true);
   const lockTxt = sp.lock ? ' ' + t('keepLine', { what: t('lk_' + sp.lock) }) : '';
   $('briefSubject').textContent = `${t('subjectLine', { where: t('at_' + viewSide(p)), pose: poseName(p) })}${lockTxt}`;
   $('briefHolder').textContent = `${t('ht_' + p.height)} ${t('ds_' + p.distance)}`;
@@ -410,7 +429,7 @@ function usePlan() {
   $('briefCredit').textContent = p.pose !== 'ref' && S.poseLib[p.pose]?.credit ? t('photoBy', { c: S.poseLib[p.pose].credit }) : '';
   S.pending = p;
   showSheet('brief');
-  requestAnimationFrame(() => paintSceneGhost($('briefGhost'), $('briefImg'), p));
+  requestAnimationFrame(() => paintSceneGhost($('sceneGhost'), $('sceneImg'), p));
 }
 
 // ---------- references ----------
@@ -903,7 +922,7 @@ function bind() {
   $('prefSkip').onclick = () => { S.prefSkip = true; S.spot.lock = null; S.spot.fromPref = false; db.log('pref_skip', { round: S.round }); toast(t('prefSkipped')); computePlans(); };
   $('prefClear').onclick = async () => { S.prefs = null; await db.del('kv', 'prefs'); db.log('pref_cleared', {}); toast(t('prefCleared')); renderSettings(); };
   $('usePlan').onclick = usePlan;
-  $('briefBack').onclick = () => showSheet('spot');
+  $('briefBack').onclick = () => { showSheet('spot'); renderPlans(); };
   $('goHandoff').onclick = () => startHandoff(S.pending);
   $('spotBack').onclick = $('galBack').onclick = $('setBack').onclick = closeSheets;
   $('handBackTop').onclick = handBack;
@@ -919,7 +938,7 @@ function bind() {
   $('galleryBtn').onclick = openGallery;
   $('recent').addEventListener('click', (e) => { const b = e.target.closest('[data-burst]'); if (b) openReview(b.dataset.burst); });
   $('btnSettings').onclick = async () => { await renderSettings(); showSheet('settings'); };
-  addEventListener('resize', sizeOverlay);
+  addEventListener('resize', () => { sizeOverlay(); fitVf(); });
   document.addEventListener('visibilitychange', async () => {
     if (document.hidden && !S.busy) stopStream();
     else if (!document.hidden && !S.stream) await startStream();

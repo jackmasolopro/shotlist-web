@@ -21,6 +21,7 @@
   <div id="vf" class="vf">
     <video id="video" playsinline muted autoplay></video>
     <canvas id="overlay"></canvas>
+    <div id="sceneLayer" class="scene-layer" hidden><img id="sceneImg" alt=""><canvas id="sceneGhost" class="ghost"></canvas><div id="pins"></div><span id="toneTag" class="tone-tag" hidden></span></div>
   </div>
   <div class="cam-top">
     <button id="handBackTop" class="round" data-icon="close" aria-label="Hand back" hidden></button>
@@ -35,9 +36,10 @@
   <div id="flash" class="flash"></div>
   <div id="camMsg" class="cam-msg" hidden></div>
   <div class="cam-bottom">
-    <div id="entry" class="find">
-      <button id="aiBtn" class="fbtn"><span data-icon="spark"></span><span data-i="aiShoot"></span></button>
-      <button id="refBtn" class="fbtn sec"><span data-icon="plus"></span><span data-i="addRef"></span></button>
+    <div id="entry" class="modes" role="tablist">
+      <button class="on" role="tab" aria-selected="true" data-i="modePhoto"></button>
+      <button id="aiBtn" role="tab" aria-selected="false"><span data-icon="spark"></span><span data-i="aiShoot"></span></button>
+      <button id="refBtn" hidden></button>
     </div>
     <div id="hoTools" class="find" hidden>
       <button id="outlineBtn" class="chip-btn on" data-i="outline"></button>
@@ -54,47 +56,49 @@
   <input id="fileInput" type="file" accept="image/*" hidden>
 </section>
 
-<section id="spot" class="screen sheet" hidden>
-  <header class="bar">
-    <button id="spotBack" class="icon-btn" data-icon="back" aria-label="Back"></button>
-    <h1 data-i="aiShoot"></h1>
+<section id="spot" class="sheet panel" hidden>
+  <div class="grab"></div>
+  <header class="phead">
+    <div><h1 data-i="aiShoot"></h1><p id="toneLine" class="sub2"></p></div>
+    <button id="spotBack" class="xbtn" data-icon="close" aria-label="Close"></button>
   </header>
-  <div class="scene"><img id="sceneImg" alt=""><canvas id="sceneGhost" class="ghost"></canvas><div id="pins"></div><span id="toneTag" class="tone-tag" hidden></span></div>
-  <div id="scanStrip" class="strip small"></div>
-  <p class="muted small"><span data-i="scanNote"></span> <button id="scanBtn" class="link" data-i="scanMore"></button></p>
-  <div class="chips" id="locks">
-    <span class="muted small" data-i="mustKeep"></span>
+  <p id="prefLine" class="note" hidden><span id="prefTxt"></span> <button id="prefSkip" class="link" data-i="prefSkip"></button></p>
+  <p id="conflict" class="note" hidden></p>
+  <div id="plans" class="carousel"></div>
+  <div class="chips scroll" id="locks">
+    <span class="lbl" data-i="mustKeep"></span>
     <button data-lock="full" data-i="lockFull"></button>
     <button data-lock="half" data-i="lockHalf"></button>
     <button data-lock="background" data-i="lockBg"></button>
     <button data-lock="lookback" data-i="lockLookback"></button>
     <button data-lock="noface" data-i="lockNoFace"></button>
   </div>
-  <div class="chips" id="refRow">
-    <button id="refAdd2" class="ref-mini"><img id="refMini" alt="" hidden><span data-i="addRef"></span></button>
+  <div class="chips scroll" id="refRow">
+    <button id="refAdd2" class="ref-mini"><img id="refMini" alt="" hidden><span data-icon="plus"></span><span data-i="addRef"></span></button>
     <button data-borrow="pose" data-i="borrowPose" hidden></button>
     <button data-borrow="comp" data-i="borrowComp" hidden></button>
     <button data-borrow="tone" data-i="borrowTone" hidden></button>
     <button id="refRemove" class="link" data-i="removeRef" hidden></button>
+    <button id="scanBtn" class="ghostbtn" data-i="scanMore"></button>
   </div>
-  <p id="conflict" class="note" hidden></p>
-  <p id="prefLine" class="note" hidden><span id="prefTxt"></span> <button id="prefSkip" class="link" data-i="prefSkip"></button></p>
-  <p id="toneLine" class="muted small"></p>
-  <div id="plans"></div>
+  <div id="scanStrip" class="strip small"></div>
+  <p class="fine" data-i="scanNote"></p>
   <div class="actions">
-    <button id="another" data-i="another"></button>
+    <button id="another" class="secondary" data-i="another"></button>
     <button id="usePlan" class="primary"></button>
   </div>
 </section>
 
-<section id="brief" class="screen sheet" hidden>
-  <header class="bar">
-    <button id="briefBack" class="icon-btn" data-icon="back" aria-label="Back"></button>
-    <h1 data-i="briefTitle"></h1>
+<section id="brief" class="sheet panel" hidden>
+  <div class="grab"></div>
+  <header class="phead">
+    <div><h1 data-i="briefTitle"></h1><p class="sub2" data-i="mockTag2"></p></div>
+    <button id="briefBack" class="xbtn" data-icon="back" aria-label="Back"></button>
   </header>
-  <div class="scene"><img id="briefImg" alt=""><canvas id="briefGhost" class="ghost"></canvas><div id="briefPins"></div><span class="tone-tag" data-i="mockTag"></span></div>
-  <div class="who subject"><img id="briefPose" alt=""><div><b data-i="whoSubject"></b><p id="briefSubject"></p><p id="briefCue" class="cue"></p><small id="briefCredit" class="muted"></small></div></div>
-  <div class="who"><b data-i="whoHolder"></b><p id="briefHolder"></p></div>
+  <div class="duo">
+    <div class="who subject"><img id="briefPose" alt=""><div><b data-i="whoSubject"></b><p id="briefSubject"></p><p id="briefCue" class="cue"></p><small id="briefCredit" class="fine"></small></div></div>
+    <div class="who holder"><span class="hicon" data-icon="camera"></span><div><b data-i="whoHolder"></b><p id="briefHolder"></p></div></div>
+  </div>
   <button id="goHandoff" class="primary wide" data-i="handOver"></button>
 </section>
 
@@ -125,23 +129,24 @@
     <h1 id="revNote"></h1>
   </header>
   <div class="hero"><img id="heroImg" alt=""><span id="heroBadge" class="badge-first" data-i="firstPick"></span><span class="hold" data-i="holdOriginal"></span></div>
-  <div class="adjust">
-    <label><span data-i="brightness"></span><input id="adjBright" type="range" min="-40" max="40" value="0"></label>
-    <label><span data-i="warmth"></span><input id="adjWarm" type="range" min="-30" max="30" value="0"></label>
-  </div>
-  <p id="momentsLabel" class="muted small" data-i="otherMoments"></p>
+  <p id="momentsLabel" class="lbl2" data-i="otherMoments"></p>
   <div id="moments" class="strip"></div>
   <button id="allToggle" class="link"></button>
   <div id="allStrip" class="strip" hidden></div>
-  <div class="actions">
+  <details class="adjust-wrap"><summary data-i="adjustLbl"></summary>
+  <div class="adjust">
+    <label><span data-i="brightness"></span><input id="adjBright" type="range" min="-40" max="40" value="0"></label>
+    <label><span data-i="warmth"></span><input id="adjWarm" type="range" min="-30" max="30" value="0"></label>
+  </div></details>
+  <div class="actions main-actions">
     <button id="keepBtn" class="primary" data-i="keep"></button>
-    <button id="shareBtn" data-i="share"></button>
+    <button id="shareBtn" class="secondary" data-i="share"></button>
   </div>
-  <div class="actions">
-    <button id="handBack" data-i="handBack"></button>
-    <button id="useAsRef" data-i="useAsRef"></button>
+  <button id="handBack" class="secondary wide" data-i="handBack"></button>
+  <div class="tert">
+    <button id="useAsRef" class="link" data-i="useAsRef"></button>
+    <button id="rememberBtn" class="link" data-i="rememberBtn"></button>
   </div>
-  <button id="rememberBtn" class="link" data-i="rememberBtn"></button>
   <div id="rememberBox" class="remember" hidden>
     <p class="muted small" data-i="rememberIntro"></p>
     <label id="remLockRow"><input id="remLock" type="checkbox" checked> <span id="remLockTxt"></span></label>
@@ -179,7 +184,7 @@
   <p id="storage" class="muted"></p>
   <h2 data-i="limits"></h2>
   <p class="muted" data-i="limitsBody"></p>
-  <p class="muted small">Shotlist web prototype · v0.6 (memory-aligned: real-person guide, beach demo, remember my style)</p>
+  <p class="muted small">Shotlist web prototype · v0.7 (redesign: live-view plans, glass UI)</p>
 </section>
 
 
