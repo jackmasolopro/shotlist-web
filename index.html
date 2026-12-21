@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shotlist</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:">
+<meta name="description" content="Save the shot you want. Hand over your phone. Get the photos you'll actually post.">
+<meta name="theme-color" content="#111114">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<section id="home" class="screen">
+  <header class="bar">
+    <h1>Shotlist</h1>
+    <button id="btnSettings" class="icon-btn" data-icon="gear" aria-label="Settings"></button>
+  </header>
+  <p class="tagline" data-i="tagline"></p>
+  <label class="import">
+    <input id="fileInput" type="file" accept="image/*" multiple hidden>
+    <span class="plus" data-icon="plus"></span>
+    <span><b data-i="importSample"></b><small data-i="importHint"></small></span>
+  </label>
+  <div id="samplesWrap" hidden>
+    <h2 data-i="yourSamples"></h2>
+    <div id="samples" class="grid"></div>
+  </div>
+  <h2 data-i="shotPacks"></h2>
+  <div id="packs" class="grid"></div>
+  <div id="recentWrap" hidden>
+    <h2 data-i="recent"></h2>
+    <div id="recent" class="grid"></div>
+  </div>
+  <p class="privacy" data-i="privacy"></p>
+  <p id="installTip" class="privacy" data-i="install" hidden></p>
+</section>
+
+<section id="camera" class="screen cam" hidden>
+  <div class="cam-top">
+    <button id="camBack" class="icon-btn" data-icon="back" aria-label="Back"></button>
+    <span id="armBadge" class="arm"></span>
+    <button id="autoToggle" class="pill"></button>
+  </div>
+  <div class="vf-wrap">
+    <div id="vf" class="vf">
+      <video id="video" playsinline muted autoplay></video>
+      <img id="overlayImg" alt="" class="overlay-img">
+      <canvas id="overlay"></canvas>
+      <img id="refThumb" alt="" class="ref-thumb" hidden>
+      <div id="hint" class="hint"></div>
+      <div id="flash" class="flash"></div>
+      <p id="camMsg" class="cam-msg" hidden></p>
+    </div>
+  </div>
+  <div class="cam-bottom">
+    <label id="opacityWrap" class="opacity"><span data-i="opacity"></span><input id="opacity" type="range" min="0" max="70" value="30"></label>
+    <button id="shutter" class="shutter" aria-label="Shutter">
+      <svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" class="track"/><circle id="ring" cx="18" cy="18" r="16" pathLength="100" class="ring"/></svg>
+    </button>
+    <span class="spacer"></span>
+  </div>
+</section>
+
+<section id="review" class="screen" hidden>
+  <header class="bar">
+    <button id="revBack" class="icon-btn" data-icon="back" aria-label="Back"></button>
+    <h1 id="revNote"></h1>
+  </header>
+  <p id="revTip" class="muted"></p>
+  <div id="shots" class="shots"></div>
+  <div class="actions">
+    <button id="saveKept" class="primary"></button>
+    <button id="retake" data-i="retake"></button>
+    <button id="revDone" data-i="done"></button>
+  </div>
+</section>
+
+<section id="settings" class="screen" hidden>
+  <header class="bar">
+    <button id="setBack" class="icon-btn" data-icon="back" aria-label="Back"></button>
+    <h1 data-i="settings"></h1>
+  </header>
+  <div class="form">
+    <label><span data-i="language"></span>
+      <select id="setLang"><option value="auto" data-i="langAuto"></option><option value="en">English</option><option value="zh">简体中文</option></select></label>
+    <label><span data-i="captureMode"></span>
+      <select id="setMode"><option value="alternate" data-i="modeAlternate"></option><option value="overlay" data-i="modeOverlay"></option><option value="reference" data-i="modeReference"></option></select></label>
+    <label><span data-i="burstCount"></span>
+      <select id="setBurst"><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></label>
+  </div>
+  <h2 data-i="fieldResults"></h2>
+  <p class="muted" data-i="fieldIntro"></p>
+  <ol id="risks" class="risks"></ol>
+  <div class="actions col">
+    <button id="exportLog" data-i="exportLog"></button>
+    <button id="exportSummary" data-i="exportSummary"></button>
+    <button id="clearData" class="danger" data-i="clearData"></button>
+  </div>
+  <p id="storage" class="muted"></p>
+  <h2 data-i="limits"></h2>
+  <p class="muted" data-i="limitsBody"></p>
+  <p class="muted small">Shotlist web prototype · v0.1</p>
+</section>
+
+<div id="viewer" class="viewer" hidden>
+  <img id="viewerImg" alt="">
+  <div class="viewer-bar">
+    <button id="viewerKeep"></button>
+    <button id="viewerClose" data-i="close"></button>
+  </div>
+</div>
+<div id="toast" class="toast" role="status"></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

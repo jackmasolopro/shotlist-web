@@ -1,0 +1,65 @@
+// On-device pose + face checks with Google MediaPipe (WASM). Model files are served by this site;
+// frames never leave the browser.
+import { fromMediaPipe } from './posemath.js';
+
+const base = new URL('../vendor/', import.meta.url).href;
+let mp, fileset, video, still, face;
+
+async function lib() {
+  mp ??= await import(base + 'mediapipe/vision_bundle.mjs');
+  fileset ??= await mp.FilesetResolver.forVisionTasks(base + 'mediapipe/wasm');
+  return mp;
+}
+
+async function make(Task, model, runningMode, extra = {}) {
+  const m = await lib();
+  for (const delegate of ['GPU', 'CPU']) {
+    try {
+      return await m[Task].createFromOptions(fileset, {
+        baseOptions: { modelAssetPath: base + 'models/' + model, delegate },
+        runningMode, ...extra,
+      });
+    } catch (e) {
+      if (delegate === 'CPU') throw e;
+    }
+  }
+}
+
+const POSE = 'pose_landmarker_lite.task';
+
+/** Loads the live (VIDEO) detector. Resolves when ready. */
+export async function loadLive() {
+  video ??= await make('PoseLandmarker', POSE, 'VIDEO', { numPoses: 1 });
+  return video;
+}
+
+let lastTs = 0;
+/** Detects joints in a live frame (a canvas holding the current crop). Returns normalized joints or null. */
+export function detectVideo(el) {
+  if (!video || !el.width) return null;
+  const ts = Math.max(performance.now(), lastTs + 1);
+  lastTs = ts;
+  const r = video.detectForVideo(el, ts);
+  return fromMediaPipe(r.landmarks?.[0]);
+}
+
+/** Detects joints in a still image/canvas (sample import, burst ranking). */
+export async function detectImage(img) {
+  still ??= make('PoseLandmarker', POSE, 'IMAGE', { numPoses: 1 });
+  const d = await still;
+  return fromMediaPipe(d.detect(img).landmarks?.[0]);
+}
+
+/** Eyes-open score 0..1 from face blendshapes, or null if no face. Never scores looks. */
+export async function faceQuality(img) {
+  try {
+    face ??= make('FaceLandmarker', 'face_landmarker.task', 'IMAGE', { numFaces: 1, outputFaceBlendshapes: true });
+    const d = await face;
+    const bs = d.detect(img).faceBlendshapes?.[0]?.categories;
+    if (!bs) return null;
+    const v = (n) => bs.find((c) => c.categoryName === n)?.score ?? 0;
+    return Math.max(0, 1 - Math.max(v('eyeBlinkLeft'), v('eyeBlinkRight')));
+  } catch {
+    return null;
+  }
+}
