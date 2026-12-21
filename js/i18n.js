@@ -126,7 +126,7 @@ const en = {
   packWall: 'Leaning on a wall', packWallTip: 'Stand a few steps away. Phone at chest height.',
   packStairs: 'Sitting on stairs', packStairsTip: 'Crouch to their eye level. Leave space above the head.',
   aiShoot: 'AI, help me shoot', addRef: 'Add a reference', importRef: 'Import a reference photo', stop: 'Stop',
-  outline: 'Outline', naturalBurst: 'Natural burst', scanNote: 'Planned from what the camera sees now.', scanMore: 'Slowly pan for up to 8 s for a better spot',
+  outline: 'Pose guide', naturalBurst: 'Natural burst', scanNote: 'Planned from what the camera sees now.', scanMore: 'Slowly pan for up to 8 s for a better spot',
   scanning: 'Pan slowly… {n} frames, {s}s left', mustKeep: 'Must keep', lockBg: 'Background', lockLookback: 'Walk + look back', lockNoFace: 'No face',
   borrowPose: 'Pose', borrowComp: 'Framing', borrowTone: 'Tone', removeRef: 'Remove',
   conflictComp: 'Your lock ({lock}) wins over the reference framing ({ref}); only its pose is borrowed.', conflictNoPerson: 'No person found in the reference, so its pose can’t be borrowed.',
@@ -144,6 +144,10 @@ const en = {
   f_retakes: 'Fewer retakes with a plan', f_retakesM: 'Median shots per round: planned {p}, direct {d}',
   f_first: 'Top pick gets kept', f_firstM: 'Top pick kept in {k} of {b} rounds ({p}). Target ≥ 40%',
   f_lost: 'No photo is ever lost', f_lostM: '{s} of {e} saved, {l} lost, {o} interrupted bursts recovered',
+  photoBy: 'Photo: {c}',
+  cueStanding: 'Weight on the back leg, front knee soft, shoulders relaxed.', cueHair: 'One hand lifts into the hair, chin slightly down, look past the camera.',
+  cueCafe: 'Lean in a little, one hand on the cup, look down at the table then up.', cueWalk: 'Walk away slowly, turn your head back over one shoulder.',
+  cueWall: 'Shoulder against the wall, cross one foot over, hands loose.',
 };
 
 const zh = {
@@ -272,7 +276,7 @@ const zh = {
   packWall: '靠墙站', packWallTip: '退开几步，手机在胸口高度。',
   packStairs: '坐台阶', packStairsTip: '蹲到和对方眼睛一样高，头顶留点空。',
   aiShoot: 'AI 帮我拍', addRef: '加参考图', importRef: '导入参考图', stop: '停止',
-  outline: '轮廓', naturalBurst: '自然短连拍', scanNote: '按镜头当前画面给出方案。', scanMore: '慢慢转一圈（最多 8 秒）找更好的位置',
+  outline: '示范人像', naturalBurst: '自然短连拍', scanNote: '按镜头当前画面给出方案。', scanMore: '慢慢转一圈（最多 8 秒）找更好的位置',
   scanning: '慢慢转动… 已取 {n} 帧，剩 {s} 秒', mustKeep: '必须保留', lockBg: '背景', lockLookback: '走路回头', lockNoFace: '不露脸',
   borrowPose: '姿势', borrowComp: '构图', borrowTone: '色调', removeRef: '移除',
   conflictComp: '你锁定的「{lock}」优先于参考图的「{ref}」构图，只借用它的姿势。', conflictNoPerson: '参考图里没找到人，借不了姿势。',
@@ -290,6 +294,10 @@ const zh = {
   f_retakes: '有方案时重拍更少', f_retakesM: '每轮拍摄张数中位数：有方案 {p}，直接拍 {d}',
   f_first: '首推被留下', f_firstM: '{b} 轮中首推被留下 {k} 次（{p}）。目标 ≥ 40%',
   f_lost: '一张都不丢', f_lostM: '应存 {e} 张，已存 {s}，丢失 {l}，恢复中断连拍 {o} 次',
+  photoBy: '示范照：{c}',
+  cueStanding: '重心放后脚，前腿膝盖微弯，肩膀放松。', cueHair: '一只手抬起插进头发，下巴微收，眼神看镜头旁边。',
+  cueCafe: '身体微微前倾，一只手扶杯子，先看桌面再抬眼。', cueWalk: '背对镜头慢慢走，越过一侧肩膀回头。',
+  cueWall: '肩膀靠墙，一只脚交叉在前，双手自然垂下。',
 };
 
 const DICTS = { en, zh };

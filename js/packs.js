@@ -5,26 +5,26 @@ import { BONES } from './posemath.js';
 const P = (o) => Object.fromEntries(Object.entries(o).map(([k, [x, y]]) => [k, { x, y }]));
 
 export const PACKS = [
-  { id: 'standing-full', title: 'packStanding', tip: 'packStandingTip', joints: P({
+  { id: 'standing-full', cue: 'cueStanding', title: 'packStanding', tip: 'packStandingTip', joints: P({
     nose: [0.50, 0.17], neck: [0.50, 0.24], leftShoulder: [0.57, 0.25], rightShoulder: [0.43, 0.25],
     leftElbow: [0.61, 0.36], rightElbow: [0.40, 0.37], leftWrist: [0.56, 0.45], rightWrist: [0.39, 0.49],
     root: [0.50, 0.50], leftHip: [0.545, 0.50], rightHip: [0.455, 0.50], leftKnee: [0.56, 0.67], rightKnee: [0.47, 0.68],
     leftAnkle: [0.56, 0.84], rightAnkle: [0.50, 0.85] }) },
-  { id: 'half-hair', title: 'packHair', tip: 'packHairTip', joints: P({
+  { id: 'half-hair', cue: 'cueHair', title: 'packHair', tip: 'packHairTip', joints: P({
     nose: [0.50, 0.25], neck: [0.50, 0.38], leftShoulder: [0.64, 0.40], rightShoulder: [0.36, 0.40],
     leftElbow: [0.75, 0.22], leftWrist: [0.60, 0.15], rightElbow: [0.33, 0.62], rightWrist: [0.42, 0.75],
     root: [0.50, 0.90], leftHip: [0.58, 0.90], rightHip: [0.42, 0.90] }) },
-  { id: 'cafe-seated', title: 'packCafe', tip: 'packCafeTip', joints: P({
+  { id: 'cafe-seated', cue: 'cueCafe', title: 'packCafe', tip: 'packCafeTip', joints: P({
     nose: [0.48, 0.22], neck: [0.50, 0.30], leftShoulder: [0.58, 0.32], rightShoulder: [0.42, 0.32],
     leftElbow: [0.62, 0.46], rightElbow: [0.38, 0.46], leftWrist: [0.54, 0.52], rightWrist: [0.46, 0.40],
     root: [0.50, 0.60], leftHip: [0.56, 0.60], rightHip: [0.44, 0.60], leftKnee: [0.60, 0.66], rightKnee: [0.42, 0.66],
     leftAnkle: [0.60, 0.85], rightAnkle: [0.40, 0.85] }) },
-  { id: 'walk-lookback', title: 'packWalk', tip: 'packWalkTip', joints: P({
+  { id: 'walk-lookback', cue: 'cueWalk', title: 'packWalk', tip: 'packWalkTip', joints: P({
     nose: [0.46, 0.19], neck: [0.50, 0.25], leftShoulder: [0.43, 0.27], rightShoulder: [0.57, 0.27],
     leftElbow: [0.40, 0.38], rightElbow: [0.60, 0.38], leftWrist: [0.38, 0.48], rightWrist: [0.63, 0.47],
     root: [0.50, 0.52], leftHip: [0.455, 0.52], rightHip: [0.545, 0.52], leftKnee: [0.44, 0.68], rightKnee: [0.57, 0.66],
     leftAnkle: [0.43, 0.86], rightAnkle: [0.60, 0.82] }) },
-  { id: 'wall-lean', title: 'packWall', tip: 'packWallTip', joints: P({
+  { id: 'wall-lean', cue: 'cueWall', title: 'packWall', tip: 'packWallTip', joints: P({
     nose: [0.47, 0.17], neck: [0.49, 0.24], leftShoulder: [0.56, 0.25], rightShoulder: [0.42, 0.25],
     leftElbow: [0.60, 0.36], rightElbow: [0.37, 0.35], leftWrist: [0.57, 0.47], rightWrist: [0.42, 0.46],
     root: [0.50, 0.50], leftHip: [0.545, 0.50], rightHip: [0.455, 0.50], leftKnee: [0.53, 0.67], rightKnee: [0.52, 0.66],

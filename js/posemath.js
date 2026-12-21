@@ -196,3 +196,22 @@ export function handoffHint(lock, live) {
   if ((lock === 'full' || lock === 'half' || lock === 'background') && y('nose') != null && y('nose') < 0.05) return 'headCut';
   return null;
 }
+
+const FRAMING_BODY = { full: { torso: 0.25, shoulders: 0.14, nose: 0.17 }, threeQuarter: { torso: 0.34, shoulders: 0.19, nose: 0.2 }, half: { torso: 0.5, shoulders: 0.28, nose: 0.25 } };
+/**
+ * Rescales a real pose photo's joints (3:4 view space) so the person has the size a framing needs
+ * (full body / knees up / half body), head at the usual height. Uses torso length, else shoulder width.
+ */
+export function fitToFraming(joints, framing) {
+  const f = FRAMING_BODY[framing] || FRAMING_BODY.full;
+  const mid = (a, b) => (joints[a] && joints[b] ? { x: (joints[a].x + joints[b].x) / 2, y: (joints[a].y + joints[b].y) / 2 } : null);
+  const sh = mid('leftShoulder', 'rightShoulder'), hip = mid('leftHip', 'rightHip');
+  let k = null;
+  if (sh && hip && hip.y - sh.y > 0.02) k = f.torso / (hip.y - sh.y);
+  else if (joints.leftShoulder && joints.rightShoulder) k = f.shoulders / Math.max(0.02, Math.abs(joints.leftShoulder.x - joints.rightShoulder.x));
+  if (!k) return joints;
+  const top = joints.nose || sh;
+  const out = {};
+  for (const n in joints) out[n] = { x: 0.5 + (joints[n].x - top.x) * k, y: f.nose + (joints[n].y - top.y) * k };
+  return out;
+}

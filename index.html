@@ -59,7 +59,7 @@
     <button id="spotBack" class="icon-btn" data-icon="back" aria-label="Back"></button>
     <h1 data-i="aiShoot"></h1>
   </header>
-  <div class="scene"><img id="sceneImg" alt=""><div id="pins"></div><span id="toneTag" class="tone-tag" hidden></span></div>
+  <div class="scene"><img id="sceneImg" alt=""><canvas id="sceneGhost" class="ghost"></canvas><div id="pins"></div><span id="toneTag" class="tone-tag" hidden></span></div>
   <div id="scanStrip" class="strip small"></div>
   <p class="muted small"><span data-i="scanNote"></span> <button id="scanBtn" class="link" data-i="scanMore"></button></p>
   <div class="chips" id="locks">
@@ -91,8 +91,8 @@
     <button id="briefBack" class="icon-btn" data-icon="back" aria-label="Back"></button>
     <h1 data-i="briefTitle"></h1>
   </header>
-  <div class="scene"><img id="briefImg" alt=""><div id="briefPins"></div></div>
-  <div class="who"><b data-i="whoSubject"></b><p id="briefSubject"></p></div>
+  <div class="scene"><img id="briefImg" alt=""><canvas id="briefGhost" class="ghost"></canvas><div id="briefPins"></div><span class="tone-tag" data-i="mockTag"></span></div>
+  <div class="who subject"><img id="briefPose" alt=""><div><b data-i="whoSubject"></b><p id="briefSubject"></p><p id="briefCue" class="cue"></p><small id="briefCredit" class="muted"></small></div></div>
   <div class="who"><b data-i="whoHolder"></b><p id="briefHolder"></p></div>
   <button id="goHandoff" class="primary wide" data-i="handOver"></button>
 </section>
@@ -168,7 +168,7 @@
   <p id="storage" class="muted"></p>
   <h2 data-i="limits"></h2>
   <p class="muted" data-i="limitsBody"></p>
-  <p class="muted small">Shotlist web prototype · v0.4 (product memory 2026-12-21, Lumi 02–07)</p>
+  <p class="muted small">Shotlist web prototype · v0.5 (real-person pose guide)</p>
 </section>
 
 

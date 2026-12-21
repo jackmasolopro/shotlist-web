@@ -1,0 +1,473 @@
+{
+ "standing-full": {
+  "photo": "poses/standing-full.jpg",
+  "cut": "poses/standing-full.webp",
+  "aspect": 0.75,
+  "joints": {
+   "nose": {
+    "x": 0.481,
+    "y": 0.2285
+   },
+   "leftShoulder": {
+    "x": 0.5723,
+    "y": 0.3128
+   },
+   "rightShoulder": {
+    "x": 0.4667,
+    "y": 0.3102
+   },
+   "leftElbow": {
+    "x": 0.4917,
+    "y": 0.4127
+   },
+   "leftHip": {
+    "x": 0.5243,
+    "y": 0.5349
+   },
+   "rightHip": {
+    "x": 0.443,
+    "y": 0.5311
+   },
+   "leftKnee": {
+    "x": 0.5486,
+    "y": 0.7111
+   },
+   "leftAnkle": {
+    "x": 0.6013,
+    "y": 0.8929
+   },
+   "neck": {
+    "x": 0.5195,
+    "y": 0.3115
+   },
+   "root": {
+    "x": 0.4837,
+    "y": 0.533
+   }
+  },
+  "cutJoints": {
+   "nose": {
+    "x": 0.4144,
+    "y": 0.1012
+   },
+   "leftShoulder": {
+    "x": 0.7001,
+    "y": 0.1994
+   },
+   "rightShoulder": {
+    "x": 0.3697,
+    "y": 0.1963
+   },
+   "leftElbow": {
+    "x": 0.448,
+    "y": 0.3158
+   },
+   "leftHip": {
+    "x": 0.55,
+    "y": 0.4581
+   },
+   "rightHip": {
+    "x": 0.2956,
+    "y": 0.4537
+   },
+   "leftKnee": {
+    "x": 0.626,
+    "y": 0.6634
+   },
+   "leftAnkle": {
+    "x": 0.791,
+    "y": 0.8752
+   },
+   "neck": {
+    "x": 0.5349,
+    "y": 0.1979
+   },
+   "root": {
+    "x": 0.4228,
+    "y": 0.4559
+   }
+  },
+  "credit": "Pexels",
+  "source": "https://www.pexels.com/photo/woman-standing-on-the-street-11557596/"
+ },
+ "half-hair": {
+  "photo": "poses/half-hair.jpg",
+  "cut": "poses/half-hair.webp",
+  "aspect": 0.75,
+  "joints": {
+   "nose": {
+    "x": 0.3043,
+    "y": 0.1947
+   },
+   "leftShoulder": {
+    "x": 0.5539,
+    "y": 0.3058
+   },
+   "rightShoulder": {
+    "x": 0.1803,
+    "y": 0.345
+   },
+   "leftElbow": {
+    "x": 0.603,
+    "y": 0.5869
+   },
+   "rightElbow": {
+    "x": 0.2165,
+    "y": 0.659
+   },
+   "leftWrist": {
+    "x": 0.5189,
+    "y": 0.3572
+   },
+   "rightWrist": {
+    "x": 0.5245,
+    "y": 0.824
+   },
+   "leftHip": {
+    "x": 0.517,
+    "y": 0.7004
+   },
+   "rightHip": {
+    "x": 0.3047,
+    "y": 0.7211
+   },
+   "neck": {
+    "x": 0.3671,
+    "y": 0.3254
+   },
+   "root": {
+    "x": 0.4109,
+    "y": 0.7108
+   }
+  },
+  "cutJoints": {
+   "nose": {
+    "x": 0.3063,
+    "y": 0.1947
+   },
+   "leftShoulder": {
+    "x": 0.683,
+    "y": 0.3058
+   },
+   "rightShoulder": {
+    "x": 0.1192,
+    "y": 0.345
+   },
+   "leftElbow": {
+    "x": 0.7571,
+    "y": 0.5869
+   },
+   "rightElbow": {
+    "x": 0.1738,
+    "y": 0.659
+   },
+   "leftWrist": {
+    "x": 0.6302,
+    "y": 0.3572
+   },
+   "rightWrist": {
+    "x": 0.6386,
+    "y": 0.824
+   },
+   "leftHip": {
+    "x": 0.6273,
+    "y": 0.7004
+   },
+   "rightHip": {
+    "x": 0.3069,
+    "y": 0.7211
+   },
+   "neck": {
+    "x": 0.4011,
+    "y": 0.3254
+   },
+   "root": {
+    "x": 0.4671,
+    "y": 0.7108
+   }
+  },
+  "credit": "Pexels",
+  "source": "https://www.pexels.com/photo/photo-of-woman-leaning-on-wall-1962599/"
+ },
+ "cafe-seated": {
+  "photo": "poses/cafe-seated.jpg",
+  "cut": "poses/cafe-seated.webp",
+  "aspect": 0.75,
+  "joints": {
+   "nose": {
+    "x": 0.5702,
+    "y": 0.6766
+   },
+   "leftShoulder": {
+    "x": 0.6631,
+    "y": 0.7775
+   },
+   "rightShoulder": {
+    "x": 0.3552,
+    "y": 0.7709
+   },
+   "leftElbow": {
+    "x": 0.8464,
+    "y": 0.9108
+   },
+   "rightElbow": {
+    "x": 0.2412,
+    "y": 0.9592
+   },
+   "leftWrist": {
+    "x": 0.6913,
+    "y": 0.9124
+   },
+   "rightWrist": {
+    "x": 0.4335,
+    "y": 0.8876
+   },
+   "neck": {
+    "x": 0.5091,
+    "y": 0.7742
+   }
+  },
+  "cutJoints": {
+   "nose": {
+    "x": 0.5178,
+    "y": 0.3222
+   },
+   "leftShoulder": {
+    "x": 0.6425,
+    "y": 0.5336
+   },
+   "rightShoulder": {
+    "x": 0.2289,
+    "y": 0.5198
+   },
+   "leftElbow": {
+    "x": 0.8888,
+    "y": 0.8131
+   },
+   "rightElbow": {
+    "x": 0.0759,
+    "y": 0.9145
+   },
+   "leftWrist": {
+    "x": 0.6805,
+    "y": 0.8165
+   },
+   "rightWrist": {
+    "x": 0.3342,
+    "y": 0.7644
+   },
+   "neck": {
+    "x": 0.4357,
+    "y": 0.5267
+   }
+  },
+  "credit": "Pexels",
+  "source": "https://www.pexels.com/photo/young-woman-sitting-in-a-cafe-with-a-cup-of-coffee-16556205/"
+ },
+ "walk-lookback": {
+  "photo": "poses/walk-lookback.jpg",
+  "cut": "poses/walk-lookback.webp",
+  "aspect": 0.75,
+  "joints": {
+   "nose": {
+    "x": 0.5205,
+    "y": 0.1766
+   },
+   "leftShoulder": {
+    "x": 0.4819,
+    "y": 0.2554
+   },
+   "rightShoulder": {
+    "x": 0.4879,
+    "y": 0.2597
+   },
+   "rightElbow": {
+    "x": 0.505,
+    "y": 0.3642
+   },
+   "rightWrist": {
+    "x": 0.5886,
+    "y": 0.4396
+   },
+   "leftHip": {
+    "x": 0.4999,
+    "y": 0.4606
+   },
+   "rightHip": {
+    "x": 0.4848,
+    "y": 0.4629
+   },
+   "rightKnee": {
+    "x": 0.5437,
+    "y": 0.6069
+   },
+   "leftAnkle": {
+    "x": 0.4764,
+    "y": 0.7374
+   },
+   "rightAnkle": {
+    "x": 0.4807,
+    "y": 0.7382
+   },
+   "neck": {
+    "x": 0.4849,
+    "y": 0.2575
+   },
+   "root": {
+    "x": 0.4924,
+    "y": 0.4617
+   }
+  },
+  "cutJoints": {
+   "nose": {
+    "x": 0.5812,
+    "y": 0.0973
+   },
+   "leftShoulder": {
+    "x": 0.4578,
+    "y": 0.2132
+   },
+   "rightShoulder": {
+    "x": 0.4767,
+    "y": 0.2194
+   },
+   "rightElbow": {
+    "x": 0.5314,
+    "y": 0.3731
+   },
+   "rightWrist": {
+    "x": 0.7991,
+    "y": 0.4839
+   },
+   "leftHip": {
+    "x": 0.5154,
+    "y": 0.5149
+   },
+   "rightHip": {
+    "x": 0.467,
+    "y": 0.5182
+   },
+   "rightKnee": {
+    "x": 0.6553,
+    "y": 0.7299
+   },
+   "leftAnkle": {
+    "x": 0.4401,
+    "y": 0.9218
+   },
+   "rightAnkle": {
+    "x": 0.4539,
+    "y": 0.9229
+   },
+   "neck": {
+    "x": 0.4672,
+    "y": 0.2163
+   },
+   "root": {
+    "x": 0.4912,
+    "y": 0.5165
+   }
+  },
+  "credit": "Pexels",
+  "source": "https://www.pexels.com/photo/woman-walking-on-the-beach-and-looking-over-the-shoulder-19505369/"
+ },
+ "wall-lean": {
+  "photo": "poses/wall-lean.jpg",
+  "cut": "poses/wall-lean.webp",
+  "aspect": 0.75,
+  "joints": {
+   "nose": {
+    "x": 0.5331,
+    "y": 0.3571
+   },
+   "leftShoulder": {
+    "x": 0.5176,
+    "y": 0.4558
+   },
+   "rightShoulder": {
+    "x": 0.4812,
+    "y": 0.4599
+   },
+   "rightElbow": {
+    "x": 0.5311,
+    "y": 0.6091
+   },
+   "rightWrist": {
+    "x": 0.6264,
+    "y": 0.7005
+   },
+   "leftHip": {
+    "x": 0.5212,
+    "y": 0.704
+   },
+   "rightHip": {
+    "x": 0.4929,
+    "y": 0.7065
+   },
+   "rightKnee": {
+    "x": 0.6837,
+    "y": 0.8356
+   },
+   "rightAnkle": {
+    "x": 0.4457,
+    "y": 0.8768
+   },
+   "neck": {
+    "x": 0.4994,
+    "y": 0.4578
+   },
+   "root": {
+    "x": 0.507,
+    "y": 0.7052
+   }
+  },
+  "cutJoints": {
+   "nose": {
+    "x": 0.4774,
+    "y": 0.1055
+   },
+   "leftShoulder": {
+    "x": 0.4392,
+    "y": 0.2429
+   },
+   "rightShoulder": {
+    "x": 0.3498,
+    "y": 0.2485
+   },
+   "rightElbow": {
+    "x": 0.4722,
+    "y": 0.4561
+   },
+   "rightWrist": {
+    "x": 0.7064,
+    "y": 0.5833
+   },
+   "leftHip": {
+    "x": 0.4479,
+    "y": 0.5882
+   },
+   "rightHip": {
+    "x": 0.3785,
+    "y": 0.5916
+   },
+   "rightKnee": {
+    "x": 0.8473,
+    "y": 0.7713
+   },
+   "rightAnkle": {
+    "x": 0.2626,
+    "y": 0.8286
+   },
+   "neck": {
+    "x": 0.3945,
+    "y": 0.2457
+   },
+   "root": {
+    "x": 0.4132,
+    "y": 0.5899
+   }
+  },
+  "credit": "Pexels",
+  "source": "https://www.pexels.com/photo/woman-leaning-on-the-wall-1543950/"
+ }
+}

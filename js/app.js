@@ -6,7 +6,8 @@
 // review shows one pick, other moments and all originals; keep and share are separate.
 import { t, setLang, detectLang } from './i18n.js';
 import { PACKS, drawSkeleton, renderPackCard } from './packs.js';
-import { aspectFillJoints, placeAt, frameJoints, handoffHint } from './posemath.js';
+import { aspectFillJoints, placeAt, frameJoints, handoffHint, align, worstLimb, fitToFraming } from './posemath.js';
+import { drawGhost, loadImg } from './ghost.js';
 import { rank, sharpness, lockOk, autoGains } from './ranker.js';
 import { computeField } from './metrics.js';
 import { findSpot, framingOf, pickScanFrames } from './spot.js';
@@ -25,6 +26,7 @@ const DEBUG = new URLSearchParams(location.search).has('debug') ? Object.assign(
 const S = {
   settings: { lang: 'auto', test: false, sound: true, burst: 6 },
   facing: 'environment', mirror: false,
+  poseLib: {}, ghosts: {}, ghost: null, guide: { state: 'guide', limb: null }, matchLogged: false,
   handoff: null, target: null, outline: true, burstMode: false, stop: false,
   roll: null, rollTs: 0, lum: [], lastDetect: 0, live: null,
   round: null, roundTs: 0,
@@ -300,7 +302,49 @@ function computePlans() {
 const viewSide = (p) => (S.mirror && p.side !== 'centre' ? (p.side === 'left' ? 'right' : 'left') : p.side);
 const viewX = (x) => (S.mirror ? 1 - x : x);
 const poseName = (p) => (p.pose === 'ref' ? t('refPose') : t(PACKS.find((q) => q.id === p.pose).title));
-const poseThumb = (p) => (p.pose === 'ref' ? $('refMini').src : packThumb(PACKS.find((q) => q.id === p.pose)));
+const poseThumb = (p) => (p.pose === 'ref' ? $('refMini').src : S.poseLib[p.pose]?.photo || packThumb(PACKS.find((q) => q.id === p.pose)));
+const poseCue = (p) => (p.pose === 'ref' ? '' : t(PACKS.find((q) => q.id === p.pose).cue || ''));
+
+// ---------- real-person guide ----------
+/** Joints (view space) where the guide person should stand for plan p. */
+function targetFor(p, x = p.x) {
+  let joints;
+  if (p.pose === 'ref') joints = aspectFillJoints(S.ref.sample.joints, S.ref.sample.aspect, VIEW_ASPECT);
+  else {
+    const real = S.poseLib[p.pose];
+    joints = real ? fitToFraming(aspectFillJoints(real.joints, real.aspect, VIEW_ASPECT), p.framing)
+      : frameJoints(PACKS.find((q) => q.id === p.pose).joints, FRAME_SCALE[p.framing]);
+  }
+  return placeAt(joints, x);
+}
+
+/** The real person for plan p: the reference's cut-out, or the built-in pose photo's cut-out. */
+async function ghostFor(p) {
+  const key = p.pose === 'ref' ? 'ref:' + S.ref?.sample.id : p.pose;
+  if (S.ghosts[key] !== undefined) return S.ghosts[key];
+  let g = null;
+  try {
+    if (p.pose === 'ref') {
+      const sm = S.ref?.sample;
+      if (sm?.cutout && sm.joints) g = { img: await loadImg(sm.cutout), joints: sm.joints };
+    } else if (S.poseLib[p.pose]) {
+      const r = S.poseLib[p.pose];
+      g = { img: await loadImg(r.cut), joints: r.cutJoints || r.joints };
+    }
+  } catch (e) { console.warn(e); }
+  return (S.ghosts[key] = g);
+}
+
+/** Paints the guide person onto a canvas laid over a scene photo (plan mock-up and brief). */
+async function paintSceneGhost(canvas, img, p) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width = img.clientWidth * (devicePixelRatio || 1), H = canvas.height = img.clientHeight * (devicePixelRatio || 1);
+  ctx.clearRect(0, 0, W, H);
+  if (!W || !p) return;
+  const g = await ghostFor(p);
+  if (g) drawGhost(ctx, g, targetFor(p, viewX(p.x)), W, H, { alpha: 0.85 });
+  else drawSkeleton(ctx, targetFor(p, viewX(p.x)), W, H, { color: 'rgba(255,255,255,.8)', width: W * 0.02 });
+}
 const planTitle = (p) => `${t('at_' + viewSide(p))} · ${t('fr_' + p.framing)} · ${poseName(p)}`;
 const planBody = (p) => `${t('ht_' + p.height)} ${t('ds_' + p.distance)} ${t('why')}${t(p.why)}`;
 
@@ -340,6 +384,7 @@ function renderPlans() {
       <span><b>${esc(planTitle(p))}</b><small>${esc(planBody(p))}</small>${i ? '' : `<em>${esc(t('mainPlan'))}</em>`}</span>
     </button>`).join('');
   $('usePlan').textContent = t('seePositions');
+  requestAnimationFrame(() => paintSceneGhost($('sceneGhost'), $('sceneImg'), p0));
 }
 
 function usePlan() {
@@ -354,8 +399,12 @@ function usePlan() {
   const lockTxt = sp.lock ? ' ' + t('keepLine', { what: t('lk_' + sp.lock) }) : '';
   $('briefSubject').textContent = `${t('subjectLine', { where: t('at_' + viewSide(p)), pose: poseName(p) })}${lockTxt}`;
   $('briefHolder').textContent = `${t('ht_' + p.height)} ${t('ds_' + p.distance)}`;
+  $('briefPose').src = poseThumb(p);
+  $('briefCue').textContent = poseCue(p);
+  $('briefCredit').textContent = p.pose !== 'ref' && S.poseLib[p.pose]?.credit ? t('photoBy', { c: S.poseLib[p.pose].credit }) : '';
   S.pending = p;
   showSheet('brief');
+  requestAnimationFrame(() => paintSceneGhost($('briefGhost'), $('briefImg'), p));
 }
 
 // ---------- references ----------
@@ -406,10 +455,9 @@ function startHandoff(p) {
   S.handoff = { plan: p, lock: S.spot.lock || (p.framing === 'full' ? 'full' : null), tone: S.spot.res.tone };
   db.log('handoff', { round: S.round, lock: S.handoff.lock });
   showSheet(null);
-  let joints;
-  if (p.pose === 'ref') joints = aspectFillJoints(S.ref.sample.joints, S.ref.sample.aspect, VIEW_ASPECT);
-  else joints = frameJoints(PACKS.find((q) => q.id === p.pose).joints, FRAME_SCALE[p.framing]);
-  S.target = placeAt(joints, p.x);
+  S.target = targetFor(p); S.matchLogged = false;
+  S.ghost = null; S.guide = { state: 'guide', limb: null };
+  ghostFor(p).then((g) => { if (S.handoff?.plan === p) { S.ghost = g; drawOverlay(); } });
   $('refImg').src = poseThumb(p);
   $('refCard').hidden = false; $('refCard').classList.remove('big');
   $('entry').hidden = true; $('hoTools').hidden = false;
@@ -423,7 +471,7 @@ function startHandoff(p) {
 
 function handBack() {
   if (S.busy) return;
-  S.handoff = null; S.target = null;
+  S.handoff = null; S.target = null; S.ghost = null;
   for (const id of ['refCard', 'handBackTop', 'explainBtn', 'ready', 'hoTools']) $(id).hidden = true;
   $('entry').hidden = false;
   setHint(undefined);
@@ -486,6 +534,12 @@ function loop() {
     if (!hint && S.roll != null && now - S.rollTs < 1000 && Math.abs(S.roll) > LEVEL_DEG) hint = 'level';
     if (hint !== S.lastHint) { S.hintSince = now; S.lastHint = hint; }
     setHint(now - S.hintSince > 400 ? hint : $('hint').dataset.k || null);
+    // Real-person guide: fades with a green edge once the pose matches; otherwise pulses the arm or leg that differs.
+    if (live && S.target) {
+      const a = align(S.target, live);
+      S.guide = a.score > 0.8 && !a.hint ? { state: 'match', limb: null } : { state: 'guide', limb: a.hint === 'matchPose' || a.score > 0.55 ? worstLimb(S.target, live) : null };
+      if (S.guide.state === 'match' && !S.matchLogged) { S.matchLogged = true; db.log('pose_match', { round: S.round }); }
+    } else S.guide = { state: 'guide', limb: null };
     if (DEBUG) DEBUG.textContent = `hint ${hint ?? '-'} roll ${S.roll?.toFixed(1) ?? '-'} model ${S.model}`;
     drawOverlay();
   };
@@ -497,7 +551,8 @@ function drawOverlay() {
   const c = $('overlay'), ctx = c.getContext('2d');
   ctx.clearRect(0, 0, c.width, c.height);
   if (!S.handoff || !S.outline || !S.target) return;
-  drawSkeleton(ctx, S.target, c.width, c.height, { color: 'rgba(255,255,255,.75)', width: c.width * 0.028 });
+  if (S.ghost) drawGhost(ctx, S.ghost, S.target, c.width, c.height, { ...S.guide, now: performance.now() });
+  else drawSkeleton(ctx, S.target, c.width, c.height, { color: 'rgba(255,255,255,.75)', width: c.width * 0.028 });
 }
 
 // ---------- capture ----------
@@ -868,6 +923,7 @@ function bind() {
 async function init() {
   if (DEBUG) { document.body.append(DEBUG); window.__S = S; }
   S.spotLib = await import('./spot.js');
+  try { S.poseLib = await (await fetch('poses/poses.json')).json(); } catch { S.poseLib = {}; }
   try {
     const s = await db.get('kv', 'settings');
     if (s) { S.settings.lang = s.lang ?? 'auto'; S.settings.test = !!s.test; S.settings.sound = s.sound ?? true; S.settings.burst = s.burst ?? 6; }

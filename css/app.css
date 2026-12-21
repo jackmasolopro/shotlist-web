@@ -199,3 +199,9 @@ button.link{background:none;padding:4px 0;min-height:0;color:var(--accent);text-
 .ref-mini{display:inline-flex;align-items:center;gap:6px}
 .ref-mini img{width:28px;height:36px;object-fit:cover;border-radius:6px;margin:-4px 0 -4px -6px}
 .sheet>.chips,.sheet>.note,.sheet>p{margin-left:auto;margin-right:auto}
+/* v0.5: real-person guide */
+.scene canvas.ghost{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.scene .pin{z-index:2}
+.who.subject{display:flex;gap:12px;align-items:flex-start}
+.who.subject img{width:96px;aspect-ratio:3/4;object-fit:cover;border-radius:10px;flex:none;background:#000}
+.who .cue{color:var(--ink);font-weight:600;margin:4px 0 0}
