@@ -181,3 +181,18 @@ export function placeAt(joints, x) {
   for (const k in joints) out[k] = { x: joints[k].x + (x - cx), y: joints[k].y };
   return out;
 }
+
+/**
+ * Hand-off hint (product memory 2026-12-21, Lumi 03/05): stay quiet unless something clearly fails.
+ * Only: nobody in frame, or a locked element is being cut off. Half body never talks about feet.
+ */
+export function handoffHint(lock, live) {
+  if (!live) return 'findPerson';
+  const y = (k) => live[k]?.y;
+  if (lock === 'full') {
+    const feet = [y('leftAnkle'), y('rightAnkle')].filter((v) => v != null);
+    if (feet.length < 2 || Math.max(...feet) > 0.95) return 'shoesOut';
+  }
+  if ((lock === 'full' || lock === 'half' || lock === 'background') && y('nose') != null && y('nose') < 0.05) return 'headCut';
+  return null;
+}

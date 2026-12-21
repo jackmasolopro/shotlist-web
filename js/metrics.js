@@ -1,4 +1,6 @@
-// PRD v3 §6 field numbers from the event log. Pure module, unit-tested.
+// Field numbers from the event log, as listed in the product memory (2026-12-21, test prep 07):
+// prep time, extra instructions after hand-off, time to the first photo worth keeping, retakes,
+// top pick kept, nothing lost. Rounds are "planned" (AI help me shoot) or "direct" (just shoot). Pure, unit-tested.
 
 const median = (a) => {
   if (!a.length) return null;
@@ -7,39 +9,43 @@ const median = (a) => {
 };
 export const MIN_N = 5;
 
-export function computeV3(events) {
-  const shown = events.filter((e) => e.event === 'plans_shown').length;
-  const used = events.filter((e) => e.event === 'plan_used').length;
-  const pctPlan = shown ? used / shown : null;
-  const m1 = { shown, used, pct: pctPlan, status: shown < MIN_N ? 'na' : pctPlan >= 0.5 ? 'go' : 'nogo' };
-
-  const bursts = events.filter((e) => e.event === 'picks');
-  const firstKept = events.filter((e) => e.event === 'kept' && e.first != null && e.kept.includes(e.first)).length;
-  const pctFirst = bursts.length ? firstKept / bursts.length : null;
-  const m2 = { bursts: bursts.length, firstKept, pct: pctFirst, status: bursts.length < MIN_N ? 'na' : pctFirst >= 0.4 ? 'go' : 'nogo' };
-
+export function computeField(events) {
   const rounds = new Map();
   for (const e of events) {
-    if (e.event === 'round_start') rounds.set(e.round, { arm: e.arm, shot: null, explain: 0 });
+    if (e.event === 'round_start') rounds.set(e.round, { ts: e.ts, planned: false, handoff: null, explain: 0, shots: 0, keep: null });
     const r = rounds.get(e.round);
     if (!r) continue;
-    if (e.event === 'burst' && r.shot == null) r.shot = e.ms;
+    if (e.event === 'plans_shown' && !r.planned) { r.planned = true; r.planTs = e.ts; }
+    if (e.event === 'handoff' && r.handoff == null) r.handoff = e.ts;
     if (e.event === 'explain') r.explain++;
+    if (e.event === 'shot') r.shots++;
+    if (e.event === 'kept' && e.kept?.length && r.keep == null) r.keep = e.ts;
   }
-  const all = [...rounds.values()].filter((r) => r.shot != null);
-  const ov = all.filter((r) => r.arm === 'overlay'), ref = all.filter((r) => r.arm === 'reference');
-  const mO = median(ov.map((r) => r.shot)), mR = median(ref.map((r) => r.shot));
-  const m3 = { overlayMs: mO, referenceMs: mR, nO: ov.length, nR: ref.length,
-    status: ov.length < MIN_N || ref.length < MIN_N ? 'na' : mO < mR ? 'go' : 'nogo' };
+  const all = [...rounds.values()].filter((r) => r.shots > 0);
+  const planned = all.filter((r) => r.planned), direct = all.filter((r) => !r.planned);
+  const kept = (list) => list.filter((r) => r.keep != null);
 
-  const exp = median(ov.map((r) => r.explain));
-  const m4 = { median: exp, n: ov.length, status: ov.length < MIN_N ? 'na' : exp <= 1 ? 'go' : 'nogo' };
+  const prep = median(planned.filter((r) => r.handoff).map((r) => r.handoff - r.planTs));
+  const explain = median(planned.map((r) => r.explain));
+  const tP = median(kept(planned).map((r) => r.keep - r.ts)), tD = median(kept(direct).map((r) => r.keep - r.ts));
+  const reP = median(kept(planned).map((r) => r.shots - 1)), reD = median(kept(direct).map((r) => r.shots - 1));
+
+  const picks = events.filter((e) => e.event === 'picks').length;
+  const firstKept = events.filter((e) => e.event === 'kept' && e.first != null && e.kept.includes(e.first)).length;
 
   let expected = 0, saved = 0, orphans = 0;
   for (const e of events) {
     if (e.event === 'burst_saved') { expected += e.expected; saved += e.saved; }
     if (e.event === 'orphan') { orphans++; expected += e.expected; saved += e.saved; }
   }
-  const m5 = { expected, saved, lost: expected - saved, orphans, status: expected === 0 ? 'na' : expected === saved ? 'go' : 'nogo' };
-  return { m1, m2, m3, m4, m5 };
+  const st = (n, ok) => (n < MIN_N ? 'na' : ok ? 'go' : 'nogo');
+  return {
+    prep: { ms: prep, n: planned.length, status: 'info' },
+    explain: { median: explain, n: planned.length, status: st(planned.length, explain <= 1) },
+    timeToKeep: { plannedMs: tP, directMs: tD, nP: kept(planned).length, nD: kept(direct).length,
+      status: st(Math.min(kept(planned).length, kept(direct).length), tP <= tD) },
+    retakes: { planned: reP, direct: reD, status: st(Math.min(kept(planned).length, kept(direct).length), reP <= reD) },
+    firstPick: { kept: firstKept, of: picks, pct: picks ? firstKept / picks : null, status: st(picks, firstKept / picks >= 0.4) },
+    lost: { expected, saved, lost: expected - saved, orphans, status: expected === 0 ? 'na' : expected === saved ? 'go' : 'nogo' },
+  };
 }

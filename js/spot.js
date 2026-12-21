@@ -22,7 +22,7 @@ const lightScore = (m) => (m < 50 ? 0.1 : m > 225 ? 0.3 : 1 - Math.abs(m - 145) 
  * Returns {low: true} when it can't say anything useful (too dark), else {plans: [main, alt, alt]}.
  * lock: null | 'full' | 'half'. shift: "Show another" offset.
  */
-export function findSpot(gray, w, h, { lock = null, shift = 0 } = {}) {
+export function findSpot(gray, w, h, { lock = null, shift = 0, rgb = null } = {}) {
   const all = stats(gray, w, h, 0, w, 0, h);
   if (all.mean < 40) return { low: true, reason: 'dark' };
   const sky = stats(gray, w, h, 0, w, 0, Math.round(h * 0.25)).mean;
@@ -33,7 +33,7 @@ export function findSpot(gray, w, h, { lock = null, shift = 0 } = {}) {
   });
   const maxClutter = Math.max(...cols.map((c) => c.clutter), 1);
   const busy = all.clutter > 18;
-  const framings = lock === 'full' ? ['full'] : lock === 'half' ? ['half'] : FRAMINGS;
+  const framings = lock === 'full' || lock === 'background' ? (lock === 'full' ? ['full'] : ['full', 'threeQuarter']) : lock === 'half' ? ['half'] : FRAMINGS;
   const cand = [];
   for (const c of cols) {
     for (const f of framings) {
@@ -58,13 +58,44 @@ export function findSpot(gray, w, h, { lock = null, shift = 0 } = {}) {
   const rot = picked.slice(shift % picked.length).concat(picked.slice(0, shift % picked.length)).slice(0, 3);
   const confidence = Math.max(0, Math.min(1, rot[0].score));
   if (confidence < 0.35) return { low: true, reason: 'unsure' };
-  return { plans: rot.map((c) => plan(c, sky, all.mean)), confidence };
+  return { plans: rot.map((c) => plan(c, sky, all.mean, lock)), confidence, tone: toneFor(rgb) };
 }
 
-function plan(cand, sky, mean) {
+function plan(cand, sky, mean, lock) {
   const c = cand.col, f = cand.framing;
   const height = f === 'full' ? (sky > mean + 25 ? 'crouch' : 'waist') : 'chest';
   const pose = f === 'half' ? (c.side === 'left' ? 'cafe-seated' : 'half-hair') : f === 'threeQuarter' ? (c.side === 'centre' ? 'standing-full' : 'wall-lean') : c.side === 'centre' ? 'standing-full' : 'walk-lookback';
+  const poseId = lock === 'lookback' || lock === 'noface' ? 'walk-lookback' : pose;
   const why = c.light > 0.75 ? 'whyLight' : c.clutter < 12 ? 'whyClean' : f === 'half' ? 'whyBusy' : 'whySpace';
-  return { x: c.x, side: c.side, framing: f, height, pose, why, distance: f === 'full' ? 'far' : f === 'half' ? 'close' : 'mid' };
+  // Where the photographer stands: straight in front of the spot, further back for full body.
+  const shootFrom = { x: 0.5 + (c.x - 0.5) * 0.5, y: f === 'full' ? 0.97 : f === 'half' ? 0.82 : 0.9 };
+  return { x: c.x, side: c.side, framing: f, height, pose: poseId, why, distance: f === 'full' ? 'far' : f === 'half' ? 'close' : 'mid', shootFrom };
+}
+
+/** Tone suggestion from the scene's average colour: keep it natural unless the light already leans warm or cool. */
+export function toneFor(rgb) {
+  if (!rgb) return 'natural';
+  const [r, , b] = rgb;
+  return r > b * 1.18 ? 'warm' : b > r * 1.12 ? 'cool' : 'natural';
+}
+
+/** What framing a reference photo uses, from its joints (for "borrow composition"). */
+export function framingOf(joints) {
+  if (!joints) return null;
+  if (joints.leftAnkle || joints.rightAnkle) return 'full';
+  if (joints.leftKnee || joints.rightKnee) return 'threeQuarter';
+  return 'half';
+}
+
+/** Picks the most useful frame from a slow pan: sharp and different from what's already chosen. */
+export function pickScanFrames(frames, max = 4) {
+  // frames: [{sharp, mean, hist:[...]}]; returns indices
+  const order = frames.map((f, i) => i).sort((a, b) => frames[b].sharp - frames[a].sharp);
+  const out = [];
+  for (const i of order) {
+    if (out.length >= max) break;
+    const near = out.some((j) => frames[j].hist.reduce((s, v, k) => s + Math.abs(v - frames[i].hist[k]), 0) < 0.25);
+    if (!near) out.push(i);
+  }
+  return out.sort((a, b) => a - b);
 }

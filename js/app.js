@@ -1,32 +1,37 @@
-// Shotlist web prototype, PRD v3.0: open on the camera -> Find my spot (1 main + 2 alternatives)
-// -> hand to a friend (one hint, sounds for the subject, auto burst) -> first pick + the rest.
-import { t, setLang, detectLang, getLang } from './i18n.js';
+// Shotlist web prototype, following the product memory on main (memory/2026-12-21.md, Lumi 02–07):
+// open on the camera, shutter always works; "AI help me shoot" reads the scene (optional slow pan),
+// shows 1 main + 2 alternative plans with "stand here" and "shoot from here", lockable must-keeps and
+// a reference you can borrow pose / composition / tone from; both people see the plan before hand-off;
+// the friend sees only a ready status, at most one hint for a clear failure, and the shutter;
+// review shows one pick, other moments and all originals; keep and share are separate.
+import { t, setLang, detectLang } from './i18n.js';
 import { PACKS, drawSkeleton, renderPackCard } from './packs.js';
-import { align, aspectFillJoints, JointSmoother, HintStabilizer, worstLimb, placeAt, frameJoints, LIMB_JOINTS } from './posemath.js';
+import { aspectFillJoints, placeAt, frameJoints, handoffHint } from './posemath.js';
 import { rank, sharpness, lockOk, autoGains } from './ranker.js';
-import { computeV3 } from './metrics.js';
-import { findSpot } from './spot.js';
+import { computeField } from './metrics.js';
+import { findSpot, framingOf, pickScanFrames } from './spot.js';
 import * as db from './store.js';
 import * as pose from './pose.js';
 
 const $ = (id) => document.getElementById(id);
-const VIEW_ASPECT = 3 / 4;       // saved photos are 3:4 portrait, like iPhone photos
-const HOLD_MS = 500;             // aligned this long -> countdown -> burst (PRD v3 §7.2)
-const DETECT_EVERY_MS = 66;      // ~15 detections per second keeps phones cool
-const LEVEL_DEG = 3;             // "Level the phone" above this roll
+const VIEW_ASPECT = 3 / 4;
+const DETECT_EVERY_MS = 100;
+const LEVEL_DEG = 3;
+const SCAN_MAX_MS = 8000, SCAN_EVERY_MS = 400;
 const FRAME_SCALE = { full: 1, threeQuarter: 1.35, half: 1 };
+const TONE_WARM = { warm: 10, natural: 0, cool: -10 };
 const DEBUG = new URLSearchParams(location.search).has('debug') ? Object.assign(document.createElement('div'), { className: 'debug' }) : null;
 
 const S = {
   settings: { lang: 'auto', test: false, sound: true, burst: 6 },
   facing: 'environment', mirror: false,
-  handoff: null,               // { kind: 'plan'|'sample', plan?, sample?, lock? }
-  target: null, arm: 'overlay', limb: null, roll: null, rollTs: 0,
-  round: null, roundTs: 0, shot: false, firstAligned: false, firstPerson: false,
-  stream: null, raf: 0, lastDetect: 0, alignedSince: null, busy: false, lastSay: 0,
-  smoother: new JointSmoother(), hints: new HintStabilizer(),
+  handoff: null, target: null, outline: true, burstMode: false, stop: false,
+  roll: null, rollTs: 0, lum: [], lastDetect: 0, live: null,
+  round: null, roundTs: 0,
+  stream: null, raf: 0, busy: false, scanning: false,
   model: 'idle', detErr: 0, demo: false, demoTimer: 0, urls: [], review: null, wake: null, audio: null,
-  spot: { lock: null, shift: 0, sel: 0, res: null, gray: null },
+  spot: { frames: [], cur: 0, lock: null, shift: 0, res: null, sel: 0 },
+  ref: null, // { sample, borrow: { pose, comp, tone } }
 };
 
 const ICONS = {
@@ -48,6 +53,11 @@ const ICONS = {
   reference: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 15l3-3 2 2 3-4"/>',
   speaker: '<path d="M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 010 6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  spark: '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+  person: '<circle cx="12" cy="6" r="3"/><path d="M7 21v-6a5 5 0 0110 0v6"/>',
+  camera: '<path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  shoes: '<path d="M3 16h7l2-3 3 1 6 2v3H3z"/>',
+  head: '<circle cx="12" cy="12" r="5"/><path d="M12 3v3"/>',
 };
 const icon = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -197,177 +207,254 @@ function cropFrame(v, c, w) {
   return c;
 }
 
-// ---------- Find my spot ----------
-async function findMySpot() {
-  if (!S.stream || S.busy) return;
-  unlockAudio(); askMotion();
-  const v = $('video');
-  const shot = cropFrame(v, document.createElement('canvas'), 720);
-  flash();
-  $('sceneImg').src = shot.toDataURL('image/jpeg', 0.85);
-  $('sceneImg').classList.toggle('mirror', S.mirror);
-  const small = cropFrame(v, document.createElement('canvas'), 60);
-  S.spot = { lock: S.spot.lock, shift: 0, sel: 0, res: null, gray: toGray(small), w: small.width, h: small.height };
-  computePlans();
-  showSheet('spot');
-}
-
-function computePlans() {
-  const sp = S.spot;
-  sp.res = findSpot(sp.gray, sp.w, sp.h, { lock: sp.lock, shift: sp.shift });
-  sp.sel = 0;
-  db.log('plans_shown', { lock: sp.lock, shift: sp.shift, low: !!sp.res.low });
-  renderPlans();
-}
-
-const viewSide = (p) => (S.mirror && p.side !== 'centre' ? (p.side === 'left' ? 'right' : 'left') : p.side);
-const viewX = (p) => (S.mirror ? 1 - p.x : p.x);
-function planTitle(p) {
-  return `${t('at_' + viewSide(p))} · ${t('fr_' + p.framing)} · ${t(PACKS.find((q) => q.id === p.pose).title)}`;
-}
-function planBody(p) {
-  return `${t('ht_' + p.height)} ${t('ds_' + p.distance)} ${t('why')}${t(p.why)}`;
-}
-
-function renderPlans() {
-  const sp = S.spot, r = sp.res;
-  for (const b of document.querySelectorAll('[data-lock]')) b.classList.toggle('on', b.dataset.lock === sp.lock);
-  if (r.low) {
-    $('pins').innerHTML = '';
-    $('plans').innerHTML = `<div class="plan main"><div><b>${esc(t('justShoot'))}</b><small>${esc(t(r.reason === 'dark' ? 'lowDark' : 'lowUnsure'))}</small></div></div>`;
-    $('usePlan').textContent = t('backToCamera');
-    return;
-  }
-  $('pins').innerHTML = r.plans.map((p, i) => `<span class="pin ${i === sp.sel ? '' : 'alt'}" style="left:${viewX(p) * 100}%;top:${p.framing === 'half' ? 45 : 62}%">${i + 1}</span>`).join('');
-  $('plans').innerHTML = r.plans.map((p, i) => `
-    <button class="plan ${i === sp.sel ? 'main' : ''}" data-plan="${i}">
-      <span class="n ${i ? 'alt' : ''}">${i + 1}</span>
-      <img alt="" src="${packThumb(PACKS.find((q) => q.id === p.pose))}">
-      <span><b>${esc(planTitle(p))}</b><small>${esc(planBody(p))}</small>${i ? '' : `<em>${esc(t('mainPlan'))}</em>`}</span>
-    </button>`).join('');
-  $('usePlan').textContent = t('usePlan', { n: sp.sel + 1 });
-}
-
-function usePlan() {
-  const r = S.spot.res;
-  if (r.low) return showSheet(null);
-  const p = r.plans[S.spot.sel];
-  db.log('plan_used', { idx: S.spot.sel, framing: p.framing, side: p.side, lock: S.spot.lock });
-  showSheet(null);
-  startHandoff({ kind: 'plan', plan: p, lock: S.spot.lock || (p.framing === 'full' ? 'full' : p.framing === 'half' ? 'half' : null) });
-}
-
-// ---------- samples ----------
-async function openSamples() {
-  revokeUrls();
-  const samples = (await db.all('samples')).sort((a, b) => b.createdAt - a.createdAt);
-  $('sampleGrid').innerHTML = samples.map((s) => `
-    <div class="card"><button class="pick" data-sample="${esc(s.id)}"><img alt="" src="${url(s.blob)}"></button>
-      <button class="del" data-del="${esc(s.id)}" aria-label="${esc(t('delete'))}">×</button></div>`).join('');
-  showSheet('samples');
-}
-
-async function importFiles(files) {
-  const list = [...files].filter((f) => f.type.startsWith('image/'));
-  if (!list.length) return;
-  toast(t('reading'));
-  let last;
-  for (const f of list) {
-    const bmp = await createImageBitmap(f);
-    const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
-    const c = document.createElement('canvas');
-    c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
-    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-    bmp.close?.();
-    let joints = null, cutout = null;
-    try {
-      const r = await pose.detectWithMask(c);
-      joints = r.joints;
-      if (r.mask && joints) cutout = await makeCutout(c, r.mask);
-    } catch (e) { console.warn(e); }
-    const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9));
-    last = { id: db.uid(), kind: 'import', blob, cutout, joints, aspect: c.width / c.height, createdAt: Date.now() };
-    await db.put('samples', last);
-    db.log('sample_import', { sample: last.id, person: !!joints, cutout: !!cutout });
-  }
-  showSheet(null);
-  startHandoff({ kind: 'sample', sample: last });
-}
-
-// ---------- hand-off ----------
-async function nextArm() {
-  if (!S.settings.test) return 'overlay';
-  const last = await db.get('kv', 'lastArm');
-  return last === 'overlay' ? 'reference' : 'overlay';
-}
-
-async function startHandoff(h) {
-  if (S.round) endRound();
-  S.handoff = h;
-  unlockAudio(); askMotion();
-  S.arm = await nextArm();
-  if (S.settings.test) await db.put('kv', S.arm, 'lastArm');
-  $('armBadge').innerHTML = S.settings.test ? (S.arm === 'overlay' ? icon('matchPose') : icon('reference')) + `<span>${esc(t(S.arm === 'overlay' ? 'armOverlay' : 'armReference'))}</span>` : '';
-  $('explainBtn').hidden = !S.settings.test;
-  $('exitHandoff').hidden = false;
-  $('actions').hidden = true;
-
-  let joints = null, ghost = null, refSrc = null;
-  if (h.kind === 'plan') {
-    const pk = PACKS.find((q) => q.id === h.plan.pose);
-    joints = placeAt(frameJoints(pk.joints, FRAME_SCALE[h.plan.framing]), h.plan.x);
-    refSrc = packThumb(pk);
-    $('sub').textContent = `${t('ht_' + h.plan.height)} ${t('ds_' + h.plan.distance)}`;
-  } else {
-    const s = h.sample;
-    joints = s.joints ? aspectFillJoints(s.joints, s.aspect, VIEW_ASPECT) : null;
-    ghost = s.cutout || s.blob;
-    refSrc = url(s.blob);
-    $('sub').textContent = '';
-  }
-  S.target = joints;
-  const img = $('overlayImg');
-  if (ghost && S.arm === 'overlay') { img.src = url(ghost); img.hidden = false; img.classList.toggle('cut', !!h.sample?.cutout); }
-  else img.hidden = true;
-  $('sub').hidden = !$('sub').textContent;
-  $('refImg').src = refSrc;
-  $('refCard').hidden = false;
-  $('refCard').classList.toggle('control', S.arm === 'reference');
-  $('refCard').classList.remove('big');
-  startRound();
-  if (S.arm === 'overlay' && S.target) ensureModel();
-  setHint(S.arm === 'reference' ? 'reference' : S.target ? 'findPerson' : 'noTarget');
-  drawOverlay(null);
-}
-
-function exitHandoff() {
-  if (S.busy) return;
-  endRound();
-  S.handoff = null; S.target = null; S.limb = null;
-  for (const id of ['overlayImg', 'refCard', 'exitHandoff', 'explainBtn', 'sub', 'sayNote']) $(id).hidden = true;
-  $('armBadge').innerHTML = '';
-  $('actions').hidden = false;
-  setHint(undefined);
-  drawOverlay(null);
-}
-
+// ---------- rounds (for the field numbers) ----------
 function startRound() {
-  S.round = db.uid(); S.roundTs = Date.now(); S.shot = false; S.firstAligned = false; S.firstPerson = false;
-  S.alignedSince = null; S.smoother = new JointSmoother(); S.hints = new HintStabilizer();
-  const v = $('video');
-  db.log('round_start', { round: S.round, arm: S.arm, source: S.handoff.kind, target: !!S.target, test: S.settings.test, res: `${v.videoWidth}x${v.videoHeight}`, mirror: S.mirror, demo: S.demo });
-}
-
-function endRound() {
-  if (S.round) db.log('round_end', { round: S.round, shot: S.shot, ms: Date.now() - S.roundTs });
-  S.round = null;
+  if (S.round) db.log('round_end', { round: S.round });
+  S.round = db.uid(); S.roundTs = Date.now();
+  db.log('round_start', { round: S.round, test: S.settings.test, demo: S.demo });
 }
 
 async function ensureModel() {
   if (S.model === 'ready' || S.model === 'loading') return;
   S.model = 'loading';
   try { await pose.loadLive(); S.model = 'ready'; }
-  catch (e) { console.warn(e); S.model = 'failed'; toast(t('modelFailed'), 4000); }
+  catch (e) { console.warn(e); S.model = 'failed'; }
+}
+
+const meanRGB = (c) => {
+  const d = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, c.width, c.height).data;
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let i = 0; i < d.length; i += 16) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+  return [r / n, g / n, b / n];
+};
+
+function scanFrame() {
+  const v = $('video');
+  const small = cropFrame(v, document.createElement('canvas'), 60);
+  const gray = toGray(small);
+  const hist = new Array(8).fill(0);
+  for (const x of gray) hist[x >> 5]++;
+  return {
+    full: cropFrame(v, document.createElement('canvas'), 720).toDataURL('image/jpeg', 0.85),
+    gray, w: small.width, h: small.height, rgb: meanRGB(small),
+    sharp: sharpness(gray, small.width, small.height), hist: hist.map((x) => x / gray.length),
+  };
+}
+
+// ---------- AI help me shoot ----------
+async function aiShoot() {
+  if (!S.stream || S.busy) return;
+  unlockAudio(); askMotion();
+  flash();
+  S.spot = { ...S.spot, frames: [scanFrame()], cur: 0, shift: 0, sel: 0 };
+  computePlans();
+  showSheet('spot');
+}
+
+/** Optional slow pan, only when one view isn't enough: up to 8 s, stoppable, keeps sharp and different frames. */
+async function scan() {
+  showSheet(null);
+  S.scanning = true; S.stop = false;
+  $('scanBar').hidden = false; $('entry').hidden = true;
+  const got = [], t0 = performance.now();
+  while (!S.stop && performance.now() - t0 < SCAN_MAX_MS) {
+    got.push(scanFrame());
+    $('scanText').textContent = t('scanning', { n: got.length, s: Math.ceil((SCAN_MAX_MS - (performance.now() - t0)) / 1000) });
+    await sleep(SCAN_EVERY_MS);
+  }
+  S.scanning = false;
+  $('scanBar').hidden = true; $('entry').hidden = !!S.handoff;
+  const keep = pickScanFrames(got, 4).map((i) => got[i]);
+  // Start on the frame with the most confident plan.
+  let best = 0, bestC = -1;
+  keep.forEach((f, i) => { const r = findSpot(f.gray, f.w, f.h, { lock: S.spot.lock, rgb: f.rgb }); if ((r.confidence ?? 0) > bestC) { bestC = r.confidence ?? 0; best = i; } });
+  S.spot.frames = [...S.spot.frames.slice(0, 1), ...keep];
+  S.spot.cur = keep.length ? 1 + best : 0;
+  db.log('scan', { round: S.round, frames: got.length, kept: keep.length, stopped: S.stop });
+  computePlans();
+  showSheet('spot');
+}
+
+function computePlans() {
+  const sp = S.spot, f = sp.frames[sp.cur];
+  let res = findSpot(f.gray, f.w, f.h, { lock: sp.lock, shift: sp.shift, rgb: f.rgb });
+  let conflict = '';
+  const ref = S.ref;
+  if (!res.low && ref) {
+    const refFraming = framingOf(ref.sample.joints);
+    const lockFr = sp.lock === 'full' ? 'full' : sp.lock === 'half' ? 'half' : null;
+    let compOk = ref.borrow.comp && refFraming;
+    if (compOk && lockFr && lockFr !== refFraming) { compOk = false; conflict = t('conflictComp', { lock: t('fr_' + lockFr), ref: t('fr_' + refFraming) }); }
+    res = { ...res, plans: res.plans.map((p) => ({ ...p,
+      framing: compOk ? refFraming : p.framing,
+      pose: ref.borrow.pose && ref.sample.joints ? 'ref' : p.pose,
+    })) };
+    if (ref.borrow.tone) res.tone = ref.tone;
+    if (ref.borrow.pose && !ref.sample.joints) conflict = t('conflictNoPerson');
+  }
+  sp.res = res; sp.sel = 0; sp.conflict = conflict;
+  db.log('plans_shown', { round: S.round, lock: sp.lock, shift: sp.shift, low: !!res.low, ref: !!ref, frames: sp.frames.length });
+  renderPlans();
+}
+
+const viewSide = (p) => (S.mirror && p.side !== 'centre' ? (p.side === 'left' ? 'right' : 'left') : p.side);
+const viewX = (x) => (S.mirror ? 1 - x : x);
+const poseName = (p) => (p.pose === 'ref' ? t('refPose') : t(PACKS.find((q) => q.id === p.pose).title));
+const poseThumb = (p) => (p.pose === 'ref' ? $('refMini').src : packThumb(PACKS.find((q) => q.id === p.pose)));
+const planTitle = (p) => `${t('at_' + viewSide(p))} · ${t('fr_' + p.framing)} · ${poseName(p)}`;
+const planBody = (p) => `${t('ht_' + p.height)} ${t('ds_' + p.distance)} ${t('why')}${t(p.why)}`;
+
+function pinsHTML(p, i, main) {
+  const y = p.framing === 'half' ? 45 : 62;
+  return `<span class="pin ${main ? '' : 'alt'}" style="left:${viewX(p.x) * 100}%;top:${y}%">${icon('person')}<b>${i + 1}</b></span>` +
+    (main ? `<span class="pin shoot" style="left:${viewX(p.shootFrom.x) * 100}%;top:${p.shootFrom.y * 100}%">${icon('camera')}</span>` : '');
+}
+
+function renderPlans() {
+  const sp = S.spot, r = sp.res, f = sp.frames[sp.cur];
+  $('sceneImg').src = f.full;
+  $('sceneImg').classList.toggle('mirror', S.mirror);
+  $('scanStrip').innerHTML = sp.frames.length > 1 ? sp.frames.map((x, i) => `<button data-frame="${i}" class="${i === sp.cur ? 'on' : ''}"><img alt="" src="${x.full}"></button>`).join('') : '';
+  for (const b of document.querySelectorAll('[data-lock]')) b.classList.toggle('on', b.dataset.lock === sp.lock);
+  const ref = S.ref;
+  $('refMini').hidden = !ref; if (ref) $('refMini').src = ref.url;
+  for (const b of document.querySelectorAll('[data-borrow]')) { b.hidden = !ref; b.classList.toggle('on', !!ref?.borrow[b.dataset.borrow]); }
+  $('refRemove').hidden = !ref;
+  $('conflict').hidden = !sp.conflict; $('conflict').textContent = sp.conflict;
+  if (r.low) {
+    $('pins').innerHTML = ''; $('toneTag').hidden = true; $('toneLine').textContent = '';
+    $('plans').innerHTML = `<div class="plan main"><div><b>${esc(t('justShoot'))}</b><small>${esc(t(r.reason === 'dark' ? 'lowDark' : 'lowUnsure'))}</small></div></div>`;
+    $('usePlan').textContent = t('backToCamera');
+    return;
+  }
+  const p0 = r.plans[sp.sel];
+  $('pins').innerHTML = r.plans.map((p, i) => pinsHTML(p, i, i === sp.sel)).join('');
+  // Tone is a mock-up on the scene photo, kept apart from the real viewfinder.
+  $('sceneImg').style.filter = r.tone === 'warm' ? 'sepia(.18) saturate(1.1)' : r.tone === 'cool' ? 'hue-rotate(-8deg) saturate(.95) brightness(1.02)' : 'none';
+  $('toneTag').hidden = false; $('toneTag').textContent = t('mockTag');
+  $('toneLine').textContent = t('toneLine', { tone: t('tone_' + r.tone) });
+  $('plans').innerHTML = r.plans.map((p, i) => `
+    <button class="plan ${i === sp.sel ? 'main' : ''}" data-plan="${i}">
+      <span class="n ${i ? 'alt' : ''}">${i + 1}</span>
+      <img alt="" src="${poseThumb(p)}">
+      <span><b>${esc(planTitle(p))}</b><small>${esc(planBody(p))}</small>${i ? '' : `<em>${esc(t('mainPlan'))}</em>`}</span>
+    </button>`).join('');
+  $('usePlan').textContent = t('seePositions');
+}
+
+function usePlan() {
+  const sp = S.spot, r = sp.res;
+  if (r.low) return showSheet(null);
+  const p = r.plans[sp.sel];
+  db.log('plan_used', { round: S.round, idx: sp.sel, framing: p.framing, side: p.side, lock: sp.lock, ref: !!S.ref });
+  // Show both people where they go before the phone changes hands.
+  $('briefImg').src = sp.frames[sp.cur].full;
+  $('briefImg').classList.toggle('mirror', S.mirror);
+  $('briefPins').innerHTML = pinsHTML(p, sp.sel, true);
+  const lockTxt = sp.lock ? ' ' + t('keepLine', { what: t('lk_' + sp.lock) }) : '';
+  $('briefSubject').textContent = `${t('subjectLine', { where: t('at_' + viewSide(p)), pose: poseName(p) })}${lockTxt}`;
+  $('briefHolder').textContent = `${t('ht_' + p.height)} ${t('ds_' + p.distance)}`;
+  S.pending = p;
+  showSheet('brief');
+}
+
+// ---------- references ----------
+async function openRefs() {
+  revokeUrls();
+  const list = (await db.all('samples')).sort((a, b) => b.createdAt - a.createdAt);
+  $('refGrid').innerHTML = list.map((s) => `
+    <div class="card"><button class="pick" data-sample="${esc(s.id)}"><img alt="" src="${url(s.blob)}"></button>
+      <button class="del" data-del="${esc(s.id)}" aria-label="${esc(t('delete'))}">×</button></div>`).join('');
+  S.refsFrom = $('spot').hidden ? 'camera' : 'spot';
+  showSheet('refs');
+}
+
+async function importFiles(files) {
+  const f = [...files].find((x) => x.type.startsWith('image/'));
+  if (!f) return;
+  toast(t('reading'));
+  const bmp = await createImageBitmap(f);
+  const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close?.();
+  let joints = null, cutout = null;
+  try {
+    const r = await pose.detectWithMask(c);
+    joints = r.joints;
+    if (r.mask && joints) cutout = await makeCutout(c, r.mask);
+  } catch (e) { console.warn(e); }
+  const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9));
+  const s = { id: db.uid(), kind: 'import', blob, cutout, joints, aspect: c.width / c.height, rgb: meanRGB(c), createdAt: Date.now() };
+  await db.put('samples', s);
+  db.log('ref_import', { person: !!joints });
+  setRef(s);
+}
+
+function setRef(sample) {
+  const { toneFor } = S.spotLib;
+  // Default: borrow pose and composition; tone only when asked (a reference from elsewhere keeps the real background).
+  S.ref = sample ? { sample, url: url(sample.blob), tone: toneFor(sample.rgb), borrow: { pose: !!sample.joints, comp: !!sample.joints, tone: false } } : null;
+  if (S.handoff) { showSheet(null); return; }
+  if (S.spot.frames.length) { computePlans(); showSheet('spot'); }
+  else { showSheet(null); aiShoot(); }
+}
+
+// ---------- hand-off ----------
+function startHandoff(p) {
+  S.handoff = { plan: p, lock: S.spot.lock || (p.framing === 'full' ? 'full' : null), tone: S.spot.res.tone };
+  db.log('handoff', { round: S.round, lock: S.handoff.lock });
+  showSheet(null);
+  let joints;
+  if (p.pose === 'ref') joints = aspectFillJoints(S.ref.sample.joints, S.ref.sample.aspect, VIEW_ASPECT);
+  else joints = frameJoints(PACKS.find((q) => q.id === p.pose).joints, FRAME_SCALE[p.framing]);
+  S.target = placeAt(joints, p.x);
+  $('refImg').src = poseThumb(p);
+  $('refCard').hidden = false; $('refCard').classList.remove('big');
+  $('entry').hidden = true; $('hoTools').hidden = false;
+  $('handBackTop').hidden = false; $('explainBtn').hidden = !S.settings.test;
+  $('ready').hidden = false;
+  S.burstMode = false; renderTools();
+  S.lum = [];
+  ensureModel();
+  setHint(undefined);
+}
+
+function handBack() {
+  if (S.busy) return;
+  S.handoff = null; S.target = null;
+  for (const id of ['refCard', 'handBackTop', 'explainBtn', 'ready', 'hoTools']) $(id).hidden = true;
+  $('entry').hidden = false;
+  setHint(undefined);
+  drawOverlay();
+  S.spot = { frames: [], cur: 0, lock: S.spot.lock, shift: 0, res: null, sel: 0 };
+  startRound();
+}
+
+function renderTools() {
+  $('outlineBtn').classList.toggle('on', S.outline);
+  $('burstBtn').classList.toggle('on', S.burstMode);
+}
+
+const HINT_ICON = { findPerson: 'findPerson', shoesOut: 'shoes', headCut: 'head', level: 'level' };
+function setHint(h) {
+  const el = $('hint');
+  if (!h) { el.hidden = true; el.dataset.k = ''; return; }
+  el.hidden = false;
+  if (el.dataset.k !== h) { el.dataset.k = h; el.innerHTML = icon(HINT_ICON[h] || 'findPerson') + `<span>${esc(t('hint_' + h))}</span>`; }
+}
+
+/** "Adjusting light" until brightness has settled, then "Ready". Web has no real focus/exposure state. */
+function updateReady(now) {
+  const c = cropFrame($('video'), S.rd ??= document.createElement('canvas'), 32);
+  const g = toGray(c); let m = 0; for (const x of g) m += x; m /= g.length;
+  S.lum.push([now, m]); while (S.lum.length && now - S.lum[0][0] > 1000) S.lum.shift();
+  const vals = S.lum.map((x) => x[1]);
+  const settled = S.lum.length >= 3 && Math.max(...vals) - Math.min(...vals) < 4;
+  const k = settled ? 'readyOk' : 'readyAdjusting';
+  const el = $('ready');
+  if (el.dataset.k !== k) { el.dataset.k = k; el.textContent = t(k); el.classList.toggle('ok', settled); }
 }
 
 // Level: roll from gravity (phone upright in portrait). iOS asks permission once, on a tap.
@@ -375,113 +462,42 @@ function askMotion() {
   if (askMotion.done) return; askMotion.done = true;
   const on = () => addEventListener('devicemotion', (e) => {
     const g = e.accelerationIncludingGravity; if (!g || g.x == null) return;
-    S.roll = Math.atan2(g.x, Math.abs(g.y) < 1 ? 1 : -g.y) * 180 / Math.PI;
-    if (Math.abs(g.y) < 4) S.roll = null; // phone lying flat or landscape: don't nag
+    S.roll = Math.abs(g.y) < 4 ? null : Math.atan2(g.x, -g.y) * 180 / Math.PI;
     S.rollTs = performance.now();
   });
   const P = window.DeviceMotionEvent?.requestPermission;
   if (P) P().then((r) => r === 'granted' && on()).catch(() => {}); else on();
 }
 
-const SELF = { aimLeft: 'self_left', aimRight: 'self_right', aimUp: 'self_up', aimDown: 'self_down' };
-function setHint(h, progress = 0) {
-  const el = $('hint');
-  if (h === undefined) { el.hidden = true; el.dataset.k = ''; ringProgress(0); return; }
-  el.hidden = false;
-  let key, ic = h;
-  if (h === null) { key = 'hint_aligned'; ic = 'aligned'; }
-  else if (h === 'reference') { key = 'refHint'; ic = 'reference'; }
-  else if (h === 'noTarget') { key = 'noPersonInSample'; ic = 'reference'; }
-  else if (h === 'loading') { key = 'loadingModel'; ic = 'findPerson'; }
-  else if (h === 'level') { key = 'hint_level'; ic = 'level'; }
-  else if (h === 'matchPose') { key = 'hint_matchPose'; }
-  else key = 'hint_' + (S.mirror && SELF[h] ? SELF[h] : h);
-  if (el.dataset.k !== key) {
-    el.dataset.k = key;
-    el.innerHTML = icon(ic) + `<span>${esc(t(key))}</span>`;
-    el.classList.toggle('ok', h === null);
-  }
-  ringProgress(progress);
-}
-function ringProgress(p) {
-  const pr = Math.max(0, Math.min(1, p));
-  $('ring').style.strokeDashoffset = String(100 - pr * 100);
-  $('ring').style.opacity = pr > 0.01 ? 1 : 0;
-}
-
-/** Pose tweaks are for the subject, who can't see the screen: say them out loud (PRD v3 §7.2). */
-function sayToSubject(limb) {
-  const now = performance.now();
-  if (!limb || now - S.lastSay < 4000) return;
-  S.lastSay = now;
-  const text = t('say_' + limb);
-  $('sayNote').innerHTML = icon('speaker') + `<span>${esc(t('saidTo', { s: text }))}</span>`;
-  $('sayNote').hidden = false;
-  if (S.settings.sound && window.speechSynthesis) {
-    try {
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = getLang() === 'zh' ? 'zh-CN' : 'en-US';
-      speechSynthesis.cancel(); speechSynthesis.speak(u);
-    } catch {}
-  }
-  db.log('say', { round: S.round, limb });
-}
-
 function loop() {
   const tick = (now) => {
     S.raf = requestAnimationFrame(tick);
-    if (S.busy || !S.stream || !camVisible() || !S.handoff || S.arm !== 'overlay' || !S.target) return;
-    if (S.model !== 'ready') { if (S.model === 'loading') setHint('loading'); return; }
+    if (S.busy || !S.stream || !camVisible() || !S.handoff) return;
     if (now - S.lastDetect < DETECT_EVERY_MS) return;
     S.lastDetect = now;
-    let raw = null;
-    try { raw = pose.detectVideo(cropFrame($('video'), S.det ??= document.createElement('canvas'), 480)); S.detErr = 0; }
-    catch (e) {
-      console.warn(e);
-      if (++S.detErr >= 5) { S.detErr = 0; pose.useCPU(); S.model = 'idle'; ensureModel(); }
-      return;
+    updateReady(now);
+    let live = null;
+    if (S.model === 'ready') {
+      try { live = pose.detectVideo(cropFrame($('video'), S.det ??= document.createElement('canvas'), 480)); S.detErr = 0; }
+      catch (e) { console.warn(e); if (++S.detErr >= 5) { S.detErr = 0; pose.useCPU(); S.model = 'idle'; ensureModel(); } }
     }
-    const live = S.smoother.update(raw);
-    const res = align(S.target, live);
-    let hint = res.hint;
-    // Order (PRD v3 §7.2): find person -> distance -> level -> left/right -> pose -> ready.
-    const tilted = S.roll != null && now - S.rollTs < 1000 && Math.abs(S.roll) > LEVEL_DEG;
-    if (tilted && hint !== 'findPerson' && hint !== 'stepBack' && hint !== 'stepCloser') hint = 'level';
-    S.limb = hint === 'matchPose' ? worstLimb(S.target, live) : null;
-    if (DEBUG) DEBUG.textContent = `score ${res.score.toFixed(2)} raw ${hint ?? 'ok'} ${S.limb ?? ''} roll ${S.roll?.toFixed(1) ?? '-'}`;
-    const shown = S.hints.update(hint);
-    if (shown === 'matchPose') sayToSubject(S.limb); else if (shown !== null) $('sayNote').hidden = true;
-    if (live && !S.firstPerson) { S.firstPerson = true; db.log('first_person', { round: S.round, ms: Date.now() - S.roundTs }); }
-    let progress = res.score * 0.35;
-    if (shown === null) {
-      S.alignedSince ??= now;
-      if (!S.firstAligned) { S.firstAligned = true; db.log('aligned', { round: S.round, ms: Date.now() - S.roundTs }); navigator.vibrate?.(20); }
-      progress = Math.min(1, (now - S.alignedSince) / HOLD_MS);
-      if (progress >= 1) burst('auto');
-    } else S.alignedSince = null;
-    setHint(shown, progress);
-    drawOverlay(live, shown === null);
+    // One hint at most, only for a clear failure; quiet otherwise (and quiet while the model loads).
+    let hint = S.model === 'ready' ? handoffHint(S.handoff.lock, live) : null;
+    if (!hint && S.roll != null && now - S.rollTs < 1000 && Math.abs(S.roll) > LEVEL_DEG) hint = 'level';
+    if (hint !== S.lastHint) { S.hintSince = now; S.lastHint = hint; }
+    setHint(now - S.hintSince > 400 ? hint : $('hint').dataset.k || null);
+    if (DEBUG) DEBUG.textContent = `hint ${hint ?? '-'} roll ${S.roll?.toFixed(1) ?? '-'} model ${S.model}`;
+    drawOverlay();
   };
   cancelAnimationFrame(S.raf);
   S.raf = requestAnimationFrame(tick);
 }
 
-function drawOverlay(live, ok) {
+function drawOverlay() {
   const c = $('overlay'), ctx = c.getContext('2d');
   ctx.clearRect(0, 0, c.width, c.height);
-  if (!S.handoff || S.arm !== 'overlay' || !S.target) return;
-  const photo = !$('overlayImg').hidden;
-  drawSkeleton(ctx, S.target, c.width, c.height, {
-    color: ok ? 'rgba(80,230,150,.95)' : photo ? 'rgba(255,255,255,.45)' : 'rgba(255,255,255,.8)',
-    width: c.width * (photo ? 0.008 : 0.03), head: !photo,
-  });
-  if (S.limb && !ok) {
-    const part = {}; for (const k of LIMB_JOINTS[S.limb]) if (S.target[k]) part[k] = S.target[k];
-    ctx.save(); ctx.shadowColor = '#ff5c8a'; ctx.shadowBlur = 12;
-    drawSkeleton(ctx, part, c.width, c.height, { color: '#ff5c8a', width: c.width * 0.03, head: false });
-    ctx.restore();
-  }
-  if (live && DEBUG) drawSkeleton(ctx, live, c.width, c.height, { color: 'rgba(255,214,74,.9)', width: c.width * 0.007, head: false });
+  if (!S.handoff || !S.outline || !S.target) return;
+  drawSkeleton(ctx, S.target, c.width, c.height, { color: 'rgba(255,255,255,.75)', width: c.width * 0.028 });
 }
 
 // ---------- capture ----------
@@ -490,51 +506,41 @@ const nextFrame = (v) => new Promise((r) => {
 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function shutter() {
+async function shutter() {
   unlockAudio();
-  return burst(S.handoff ? 'manual' : 'photo');
+  if (S.busy && S.burstMode) { S.stop = true; return; }  // second tap stops a burst
+  if (S.scanning) return;
+  return capture(S.handoff && S.burstMode ? S.settings.burst : 1);
 }
 
-async function burst(trigger) {
+async function capture(n) {
   if (S.busy || !S.stream) return;
-  S.busy = true;
+  S.busy = true; S.stop = false;
   const v = $('video');
-  const plain = trigger === 'photo';
-  const n = plain ? 1 : S.settings.burst;
-  if (!plain) {
-    db.log('burst', { round: S.round, arm: S.arm, trigger, ms: Date.now() - S.roundTs, expected: n });
-    S.shot = true;
-    // "3-2-1" so the subject knows when it starts, then a closing tone when it ends.
-    $('hint').innerHTML = icon('aligned') + `<span>${esc(t('countdown'))}</span>`;
-    $('hint').classList.add('ok');
-    for (let i = 0; i < 3; i++) { beep(880, 0.08); await sleep(330); }
-  }
-  const b = { id: db.uid(), round: plain ? null : S.round, arm: plain ? 'photo' : S.arm, trigger, lock: S.handoff?.lock ?? null, createdAt: Date.now(), expected: n, status: 'capturing', picks: [] };
+  db.log('shot', { round: S.round, n, handoff: !!S.handoff });
+  const b = { id: db.uid(), round: S.round, lock: S.handoff?.lock ?? null, tone: S.handoff?.tone ?? 'natural', handoff: !!S.handoff, createdAt: Date.now(), expected: n, status: 'capturing', picks: [] };
   await db.put('bursts', b);
-  click(); navigator.vibrate?.([15, 40, 15]);
   const frames = [];
-  for (let i = 0; i < n; i++) {
-    if (i) { await nextFrame(v); await nextFrame(v); }
-    frames.push(cropFrame(v, document.createElement('canvas')));
-    flash();
+  if (n > 1) { beep(880, 0.12); $('shutter').classList.add('stop'); }  // start signal for the subject
+  else click();
+  for (let i = 0; i < n && !S.stop; i++) {
+    if (i) await sleep(220);
+    await nextFrame(v);
+    const c = cropFrame(v, document.createElement('canvas'));
+    frames.push(c); flash();
+    // Each frame goes to storage straight away, so an interruption keeps what was taken.
+    const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.92));
+    if (blob) await db.put('photos', { id: `${b.id}:${i}`, burstId: b.id, idx: i, blob, w: c.width, h: c.height });
   }
-  if (!plain) { beep(1320, 0.1); setTimeout(() => beep(1320, 0.1), 160); }
-  // Each frame goes to disk straight away, so an interruption keeps what was taken (PRD v3 §7.4).
-  for (let i = 0; i < n; i++) {
-    const blob = await new Promise((r) => frames[i].toBlob(r, 'image/jpeg', 0.92));
-    if (blob) await db.put('photos', { id: `${b.id}:${i}`, burstId: b.id, idx: i, blob, w: frames[i].width, h: frames[i].height });
-  }
+  if (n > 1) { beep(1320, 0.1); setTimeout(() => beep(1320, 0.1), 160); $('shutter').classList.remove('stop'); } // end signal
+  b.expected = frames.length;
   const saved = await db.countPhotos(b.id);
-  db.log('burst_saved', { burst: b.id, expected: n, saved, plain });
+  db.log('burst_saved', { burst: b.id, expected: frames.length, saved, stopped: S.stop });
   b.status = 'saved'; await db.put('bursts', b);
-  if (plain) {
-    b.status = 'done'; b.picks = [0]; await db.put('bursts', b);
-    S.busy = false; updateGalleryThumb();
-    return;
-  }
-  endRound();
+  if (!S.handoff) { b.status = 'done'; b.picks = [0]; b.order = [0]; await db.put('bursts', b); S.busy = false; updateGalleryThumb(); return; }
+
   showSheet('review');
-  $('revNote').textContent = t('picking'); $('strip').innerHTML = ''; $('heroImg').removeAttribute('src');
+  $('revNote').textContent = t('picking');
   const scores = [];
   for (const c of frames) {
     const s = document.createElement('canvas');
@@ -542,20 +548,30 @@ async function burst(trigger) {
     s.getContext('2d', { willReadFrequently: true }).drawImage(c, 0, 0, s.width, s.height);
     let joints = null;
     try { joints = await pose.detectImage(s); } catch {}
-    scores.push({
-      lock: lockOk(b.lock, joints),
-      face: await pose.faceQuality(s),
-      sharpness: sharpness(toGray(s), s.width, s.height),
-      pose: S.target && joints ? align(S.target, joints).score : null,
-    });
+    scores.push({ lock: lockOk(b.lock === 'full' || b.lock === 'half' ? b.lock : null, joints), face: b.lock === 'noface' ? null : await pose.faceQuality(s), sharpness: sharpness(toGray(s), s.width, s.height), pose: null, small: s });
   }
   const order = rank(scores);
-  b.picks = [order[0]]; b.order = order; b.scores = scores; b.status = 'done';
+  b.picks = [order[0]]; b.order = order; b.status = 'done';
+  b.moments = otherMoments(scores.map((x) => x.small), order);
+  b.scores = scores.map(({ small, ...x }) => x);
   await db.put('bursts', b);
-  db.log('picks', { burst: b.id, first: order[0], order });
+  db.log('picks', { round: S.round, burst: b.id, first: order[0] });
   S.busy = false;
   updateGalleryThumb();
   openReview(b.id, true);
+}
+
+/** Up to 3 other frames that look different from the pick (a different moment, not a near-duplicate). */
+function otherMoments(smalls, order) {
+  if (smalls.length < 2) return [];
+  const g = smalls.map((s) => toGray(s));
+  const diff = (a, b) => { let d = 0; for (let i = 0; i < g[a].length; i += 7) d += Math.abs(g[a][i] - g[b][i]); return d; };
+  const out = [order[0]];
+  for (const i of order.slice(1)) {
+    if (out.length >= 4) break;
+    if (out.every((j) => diff(i, j) > 2000)) out.push(i);
+  }
+  return out.slice(1);
 }
 
 function flash() { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
@@ -615,21 +631,22 @@ async function openGallery() {
   showSheet('gallery');
 }
 
-// ---------- review: first pick + the rest (PRD v3 §7.3) ----------
-/** Natural correction only: exposure and white balance. Never touches faces or bodies. */
-async function fixPhoto(blob) {
+// ---------- review ----------
+/** Global brightness and colour only (plus neutral auto white balance). Never touches faces or bodies. */
+async function fixPhoto(blob, bright = 0, warm = 0, maxW = 0) {
   const bmp = await createImageBitmap(blob);
+  const k = maxW ? Math.min(1, maxW / bmp.width) : 1;
   const c = document.createElement('canvas');
-  c.width = bmp.width; c.height = bmp.height;
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
   const ctx = c.getContext('2d', { willReadFrequently: true });
-  ctx.drawImage(bmp, 0, 0); bmp.close?.();
+  ctx.drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
   const img = ctx.getImageData(0, 0, c.width, c.height), d = img.data;
   let r = 0, g = 0, b = 0, n = 0;
   for (let i = 0; i < d.length; i += 64) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
   const [kr, kg, kb] = autoGains(r / n, g / n, b / n);
-  for (let i = 0; i < d.length; i += 4) {
-    d[i] = Math.min(255, d[i] * kr); d[i + 1] = Math.min(255, d[i + 1] * kg); d[i + 2] = Math.min(255, d[i + 2] * kb);
-  }
+  const e = 1 + bright / 100, wr = 1 + warm / 200, wb = 1 - warm / 200;
+  const R = kr * e * wr, G = kg * e, B = kb * e * wb;
+  for (let i = 0; i < d.length; i += 4) { d[i] = Math.min(255, d[i] * R); d[i + 1] = Math.min(255, d[i + 1] * G); d[i + 2] = Math.min(255, d[i + 2] * B); }
   ctx.putImageData(img, 0, 0);
   return new Promise((res) => c.toBlob(res, 'image/jpeg', 0.92));
 }
@@ -639,68 +656,77 @@ async function openReview(burstId, fresh = false) {
   const b = await db.get('bursts', burstId);
   const photos = await db.photosOf(burstId);
   const first = b.picks?.[0] ?? 0;
-  const order = b.order ?? photos.map((_, i) => i);
-  S.review = { b, photos, first, cur: first, fixed: {}, logged: !fresh, saved: new Set(), fresh };
+  S.review = { b, photos, first, cur: first, kept: new Set(b.kept || []), fresh, all: false };
+  $('adjBright').value = 0; $('adjWarm').value = TONE_WARM[b.tone] ?? 0;
   $('revNote').textContent = fresh ? t('nailed') : t('recent');
-  $('heroBadge').hidden = photos.length < 2;
-  $('strip').innerHTML = order.filter((i) => photos[i]).map((i) => `<button data-show="${i}" class="${i === first ? 'on' : ''}"><img alt="" src="${url(photos[i].blob)}"></button>`).join('');
-  $('strip').hidden = photos.length < 2;
-  $('keepAll').hidden = photos.length < 2;
+  const thumbs = (list) => list.filter((i) => photos[i]).map((i) => `<button data-show="${i}"><img alt="" src="${url(photos[i].blob)}"></button>`).join('');
+  const moments = (b.moments || []).filter((i) => photos[i]);
+  $('moments').innerHTML = thumbs([first, ...moments]);
+  $('moments').hidden = $('momentsLabel').hidden = photos.length < 2;
+  $('allStrip').innerHTML = thumbs(photos.map((_, i) => i));
+  $('allStrip').hidden = true;
+  $('allToggle').hidden = photos.length < 2;
+  $('allToggle').textContent = t('allOriginals', { n: photos.length });
+  $('handBack').hidden = !S.handoff;
   showSheet('review');
   await showPhoto(first);
 }
 
-async function fixedOf(i) {
-  const r = S.review;
-  r.fixed[i] ??= await fixPhoto(r.photos[i].blob);
-  return r.fixed[i];
-}
-
 async function showPhoto(i) {
   const r = S.review; r.cur = i;
-  for (const el of $('strip').children) el.classList.toggle('on', +el.dataset.show === i);
+  for (const el of document.querySelectorAll('#moments [data-show], #allStrip [data-show]')) el.classList.toggle('on', +el.dataset.show === i);
   $('heroBadge').hidden = i !== r.first || r.photos.length < 2;
-  $('heroImg').src = url(await fixedOf(i));
-  $('heroImg').dataset.orig = url(r.photos[i].blob);
-  $('heroImg').dataset.fixed = $('heroImg').src;
+  if (r.cur !== r.first && !r.swapLogged) { db.log('swap', { round: S.round, from: r.first, to: i }); r.swapLogged = true; }
+  await renderHero();
+  $('keepBtn').textContent = t(r.kept.has(i) ? 'keptDone' : 'keep');
+  $('keepBtn').classList.toggle('done', r.kept.has(i));
+}
+
+async function renderHero() {
+  const r = S.review, i = r.cur;
+  const blob = await fixPhoto(r.photos[i].blob, +$('adjBright').value, +$('adjWarm').value, 900);
+  if (r.cur !== i) return;
+  const hero = $('heroImg');
+  hero.src = url(blob);
+  hero.dataset.fixed = hero.src;
+  hero.dataset.orig = url(r.photos[i].blob);
 }
 
 const fileName = (i) => `shotlist-${new Date(S.review.b.createdAt).toISOString().slice(0, 19).replace(/[:T]/g, '-')}-${i + 1}.jpg`;
+const fullFixed = (i) => fixPhoto(S.review.photos[i].blob, +$('adjBright').value, +$('adjWarm').value);
 
-async function saveIdx(list) {
-  const r = S.review;
-  const files = [];
-  for (const i of list) files.push(new File([await fixedOf(i)], fileName(i), { type: 'image/jpeg' }));
+/** Keep = stays on this device. Nothing is shared unless the person taps Share. */
+async function keep() {
+  const r = S.review, i = r.cur;
+  if (r.kept.has(i)) return;
+  r.kept.add(i);
+  r.b.kept = [...r.kept]; r.b.edits = { ...(r.b.edits || {}), [i]: { bright: +$('adjBright').value, warm: +$('adjWarm').value } };
+  await db.put('bursts', r.b);
+  db.log('kept', { round: S.round, burst: r.b.id, first: r.first, kept: [...r.kept] });
+  $('keepBtn').textContent = t('keptDone'); $('keepBtn').classList.add('done');
+  toast(t('keptToast'));
+}
+
+async function share() {
+  const r = S.review, i = r.cur;
+  const files = [new File([await fullFixed(i)], fileName(i), { type: 'image/jpeg' })];
   let method = 'download';
   if (navigator.canShare?.({ files })) {
     try { await navigator.share({ files }); method = 'share'; }
     catch (e) { if (e.name === 'AbortError') return; downloadFiles(files); toast(t('shareFallback')); }
   } else downloadFiles(files);
-  for (const i of list) r.saved.add(i);
-  db.log('export_saved', { burst: r.b.id, n: files.length, method });
-  toast(t('saved'));
+  db.log('shared', { round: S.round, burst: r.b.id, idx: i, method });
 }
 
-async function logKept() {
-  const r = S.review; if (!r || r.b.arm === 'photo' || r.logged) return;
-  const kept = [...r.saved].sort((a, b) => a - b);
-  r.b.kept = kept; await db.put('bursts', r.b);
-  db.log('kept', { burst: r.b.id, first: r.first, kept });
-  r.logged = true;
-}
-
-async function useAsSample() {
+async function useAsRef() {
   const r = S.review;
-  await logKept();
+  const f = new File([r.photos[r.cur].blob], fileName(r.cur), { type: 'image/jpeg' });
   showSheet(null);
-  await importFiles([new File([r.photos[r.cur].blob], fileName(r.cur), { type: 'image/jpeg' })]);
+  if (S.handoff) handBack();
+  await importFiles([f]);
 }
 
-async function closeSheets() {
-  if (!$('review').hidden) await logKept();
-  showSheet(null);
-  if (S.handoff && !S.round) startHandoff(S.handoff);
-}
+function closeSheets() { showSheet(null); }
 
 // ---------- settings ----------
 const fmtMs = (ms) => (ms == null ? '–' : (ms / 1000).toFixed(1) + ' s');
@@ -711,18 +737,19 @@ async function renderSettings() {
   $('setTest').checked = S.settings.test;
   $('setSound').checked = S.settings.sound;
   $('setBurst').value = String(S.settings.burst);
-  const R = computeV3(await db.all('events'));
+  const R = computeField(await db.all('events'));
   const rows = [
-    ['m1', R.m1, t('m1m', { u: R.m1.used, s: R.m1.shown, p: pct(R.m1.pct) })],
-    ['m2', R.m2, t('m2m', { k: R.m2.firstKept, b: R.m2.bursts, p: pct(R.m2.pct) })],
-    ['m3', R.m3, t('m3m', { o: fmtMs(R.m3.overlayMs), r: fmtMs(R.m3.referenceMs), no: R.m3.nO, nr: R.m3.nR })],
-    ['m4', R.m4, t('m4m', { m: R.m4.median ?? '–', n: R.m4.n })],
-    ['m5', R.m5, t('m5m', { s: R.m5.saved, e: R.m5.expected, l: R.m5.lost, o: R.m5.orphans })],
+    ['f_prep', R.prep, t('f_prepM', { s: fmtMs(R.prep.ms), n: R.prep.n })],
+    ['f_explain', R.explain, t('f_explainM', { m: R.explain.median ?? '–', n: R.explain.n })],
+    ['f_time', R.timeToKeep, t('f_timeM', { p: fmtMs(R.timeToKeep.plannedMs), d: fmtMs(R.timeToKeep.directMs), np: R.timeToKeep.nP, nd: R.timeToKeep.nD })],
+    ['f_retakes', R.retakes, t('f_retakesM', { p: R.retakes.planned ?? '–', d: R.retakes.direct ?? '–' })],
+    ['f_first', R.firstPick, t('f_firstM', { k: R.firstPick.kept, b: R.firstPick.of, p: pct(R.firstPick.pct) })],
+    ['f_lost', R.lost, t('f_lostM', { s: R.lost.saved, e: R.lost.expected, l: R.lost.lost, o: R.lost.orphans })],
   ];
   $('risks').innerHTML = rows.map(([k, r, m], i) => `
     <li class="risk ${r.status}"><span class="num">${i + 1}</span>
       <div><b>${esc(t(k))}</b><p>${esc(m)}</p></div>
-      <span class="badge">${esc(t(r.status === 'na' ? 'notEnough' : r.status))}</span></li>`).join('');
+      ${r.status === 'info' ? '' : `<span class="badge">${esc(t(r.status === 'na' ? 'notEnough' : r.status))}</span>`}</li>`).join('');
   try {
     const est = await navigator.storage?.estimate?.();
     $('storage').textContent = est ? t('storage', { s: (est.usage / 1048576).toFixed(1) + ' MB' }) : '';
@@ -765,44 +792,58 @@ async function recoverOrphans() {
 
 function bind() {
   $('fileInput').addEventListener('change', (e) => { importFiles(e.target.files); e.target.value = ''; });
-  $('findBtn').onclick = findMySpot;
-  $('sampleBtn').onclick = openSamples;
+  $('aiBtn').onclick = aiShoot;
+  $('refBtn').onclick = $('refAdd2').onclick = openRefs;
   $('importBtn').onclick = () => $('fileInput').click();
-  $('sampleGrid').addEventListener('click', async (e) => {
+  $('refGrid').addEventListener('click', async (e) => {
     const s = e.target.closest('[data-sample]'), d = e.target.closest('[data-del]');
-    if (d) { await db.del('samples', d.dataset.del); openSamples(); }
-    else if (s) { showSheet(null); startHandoff({ kind: 'sample', sample: await db.get('samples', s.dataset.sample) }); }
+    if (d) { await db.del('samples', d.dataset.del); if (S.ref?.sample.id === d.dataset.del) S.ref = null; openRefs(); }
+    else if (s) setRef(await db.get('samples', s.dataset.sample));
   });
+  $('refsBack').onclick = () => showSheet(S.refsFrom === 'spot' ? 'spot' : null);
+  $('refRemove').onclick = () => { S.ref = null; computePlans(); };
+  for (const b of document.querySelectorAll('[data-borrow]')) b.onclick = () => { S.ref.borrow[b.dataset.borrow] = !S.ref.borrow[b.dataset.borrow]; computePlans(); };
+  $('scanStrip').addEventListener('click', (e) => { const f = e.target.closest('[data-frame]'); if (f) { S.spot.cur = +f.dataset.frame; S.spot.shift = 0; computePlans(); } });
+  $('scanBtn').onclick = scan;
+  $('scanStop').onclick = () => { S.stop = true; };
   $('plans').addEventListener('click', (e) => { const p = e.target.closest('[data-plan]'); if (p) { S.spot.sel = +p.dataset.plan; renderPlans(); } });
   for (const b of document.querySelectorAll('[data-lock]')) b.onclick = () => { S.spot.lock = S.spot.lock === b.dataset.lock ? null : b.dataset.lock; S.spot.shift = 0; computePlans(); };
   $('another').onclick = () => { S.spot.shift++; computePlans(); };
   $('usePlan').onclick = usePlan;
-  $('spotBack').onclick = $('samBack').onclick = $('galBack').onclick = $('setBack').onclick = closeSheets;
-  $('exitHandoff').onclick = exitHandoff;
+  $('briefBack').onclick = () => showSheet('spot');
+  $('goHandoff').onclick = () => startHandoff(S.pending);
+  $('spotBack').onclick = $('galBack').onclick = $('setBack').onclick = closeSheets;
+  $('handBackTop').onclick = handBack;
   $('explainBtn').onclick = () => { db.log('explain', { round: S.round }); toast('+1'); };
+  $('outlineBtn').onclick = () => { S.outline = !S.outline; renderTools(); drawOverlay(); db.log('outline', { on: S.outline }); };
+  $('burstBtn').onclick = () => { S.burstMode = !S.burstMode; renderTools(); toast(t(S.burstMode ? 'burstOnToast' : 'burstOffToast')); };
   $('shutter').onclick = shutter;
   $('flipBtn').onclick = async () => {
     if (S.demo) return;
     S.facing = S.facing === 'environment' ? 'user' : 'environment'; stopStream(); await startStream();
   };
-  $('refCard').onclick = () => { $('refCard').classList.toggle('big'); db.log('ref_toggle', { round: S.round }); };
+  $('refCard').onclick = () => $('refCard').classList.toggle('big');
   $('galleryBtn').onclick = openGallery;
   $('recent').addEventListener('click', (e) => { const b = e.target.closest('[data-burst]'); if (b) openReview(b.dataset.burst); });
   $('btnSettings').onclick = async () => { await renderSettings(); showSheet('settings'); };
   addEventListener('resize', sizeOverlay);
   document.addEventListener('visibilitychange', async () => {
-    if (document.hidden && !S.busy) { endRound(); stopStream(); }
-    else if (!document.hidden && !S.stream) { await startStream(); if (S.handoff) startHandoff(S.handoff); }
+    if (document.hidden && !S.busy) stopStream();
+    else if (!document.hidden && !S.stream) await startStream();
   });
 
-  $('strip').addEventListener('click', (e) => { const b = e.target.closest('[data-show]'); if (b) showPhoto(+b.dataset.show); });
+  for (const id of ['moments', 'allStrip']) $(id).addEventListener('click', (e) => { const b = e.target.closest('[data-show]'); if (b) showPhoto(+b.dataset.show); });
+  $('allToggle').onclick = () => { const r = S.review; r.all = !r.all; $('allStrip').hidden = !r.all; };
+  let adjT;
+  for (const id of ['adjBright', 'adjWarm']) $(id).oninput = () => { clearTimeout(adjT); adjT = setTimeout(renderHero, 120); };
   const hero = $('heroImg');
   const orig = (on) => { if (hero.dataset.orig) hero.src = on ? hero.dataset.orig : hero.dataset.fixed; };
   hero.addEventListener('pointerdown', () => orig(true));
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) hero.addEventListener(ev, () => orig(false));
-  $('saveOne').onclick = () => saveIdx([S.review.cur]);
-  $('keepAll').onclick = () => saveIdx(S.review.photos.map((_, i) => i));
-  $('useAsSample').onclick = useAsSample;
+  $('keepBtn').onclick = keep;
+  $('shareBtn').onclick = share;
+  $('handBack').onclick = () => { showSheet(null); handBack(); };
+  $('useAsRef').onclick = useAsRef;
   $('revBack').onclick = closeSheets;
 
   $('setLang').onchange = async (e) => { S.settings.lang = e.target.value; setLang(detectLang(S.settings.lang)); applyTexts(); await saveSettings(); renderSettings(); };
@@ -814,23 +855,24 @@ function bind() {
     exportFile(`shotlist-events-${Date.now()}.jsonl`, ev.map((x) => JSON.stringify(x)).join('\n') + '\n', 'application/x-ndjson');
   };
   $('exportSummary').onclick = async () => {
-    const R = computeV3(await db.all('events'));
+    const R = computeField(await db.all('events'));
     exportFile(`shotlist-summary-${Date.now()}.json`, JSON.stringify({ exportedAt: new Date().toISOString(), userAgent: navigator.userAgent, ...R }, null, 2), 'application/json');
   };
   let armed = 0;
   $('clearData').onclick = async () => {
     if (Date.now() - armed > 4000) { armed = Date.now(); toast(t('clearConfirm'), 4000); return; }
-    await db.clearAll(); armed = 0; toast(t('saved')); renderSettings(); updateGalleryThumb();
+    await db.clearAll(); armed = 0; S.ref = null; toast(t('saved')); renderSettings(); updateGalleryThumb();
   };
 }
 
 async function init() {
   if (DEBUG) { document.body.append(DEBUG); window.__S = S; }
+  S.spotLib = await import('./spot.js');
   try {
     const s = await db.get('kv', 'settings');
-    if (s) { Object.assign(S.settings, s); if (s.mode) S.settings.test = s.mode === 'alternate'; delete S.settings.mode; }
+    if (s) { S.settings.lang = s.lang ?? 'auto'; S.settings.test = !!s.test; S.settings.sound = s.sound ?? true; S.settings.burst = s.burst ?? 6; }
   } catch {}
-  S.settings.burst = Math.min(8, Math.max(5, S.settings.burst));
+  S.settings.burst = Math.min(8, Math.max(4, S.settings.burst));
   setLang(detectLang(S.settings.lang));
   applyTexts();
   bind();
@@ -842,9 +884,10 @@ async function init() {
   sizeOverlay();
   updateGalleryThumb();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  startRound();
   await startStream();
   loop();
-  setTimeout(() => ensureModel(), 300); // warm up so the first hand-off starts fast
+  setTimeout(() => ensureModel(), 300);
 }
 
 init();

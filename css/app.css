@@ -171,3 +171,31 @@ h2{font-size:18px;margin:28px 0 10px}
 .strip img{display:block;width:64px;height:85px;object-fit:cover}
 .form input[type=checkbox]{width:24px;height:24px;accent-color:var(--accent)}
 .scene img.mirror{transform:scaleX(-1)}
+/* v0.4: product memory (Lumi 02–07) */
+.ready{display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.55);padding:6px 12px;border-radius:999px;font-size:13px;font-weight:600;color:var(--warn)}
+.ready::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.ready.ok{color:var(--ok)}
+.scan-bar{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 190px);transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:rgba(0,0,0,.7);padding:8px 8px 8px 16px;border-radius:999px;width:max-content;max-width:92vw;z-index:6}
+.scan-bar button{min-height:36px;padding:6px 14px;border-radius:999px;background:#fff;color:#111;font-weight:600}
+.chip-btn{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 14px;border-radius:999px;background:rgba(0,0,0,.55);font-size:14px}
+.chip-btn.on{background:#ffe3ec;color:#c0204e}
+#hoTools{display:flex;justify-content:center;gap:8px}
+.pin{width:auto;min-width:32px;height:32px;padding:0 6px;border-radius:16px;display:flex;align-items:center;gap:2px}
+.pin .ic{width:16px;height:16px}
+.pin.shoot{background:#2a7fff;color:#fff}
+.scene{position:relative}
+.tone-tag{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.6);font-size:12px;padding:2px 8px;border-radius:999px}
+button.link{background:none;padding:4px 0;min-height:0;color:var(--accent);text-decoration:underline;font-size:14px}
+.note{background:#3a2a10;color:#ffd58a;border-radius:10px;padding:8px 12px;font-size:14px;margin:8px 0}
+.who{background:var(--card);border-radius:14px;padding:10px 14px;margin:8px 0}
+.who b{display:block;font-size:13px;color:var(--muted)}
+.adjust{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:center;max-width:480px;margin:10px auto 0;font-size:14px}
+.adjust input{width:100%}
+.strip.small img{width:48px;height:64px}
+.strip.small button{width:48px}
+#keepBtn.done{background:#1e5c3a;color:#bff5d6}
+.shutter.stop .track{fill:#ff4d4d}
+#refRow{align-items:center}
+.ref-mini{display:inline-flex;align-items:center;gap:6px}
+.ref-mini img{width:28px;height:36px;object-fit:cover;border-radius:6px;margin:-4px 0 -4px -6px}
+.sheet>.chips,.sheet>.note,.sheet>p{margin-left:auto;margin-right:auto}
