@@ -392,3 +392,9 @@ body.panel-open .cam-top{opacity:0;pointer-events:none}
 body.panel-open .coach{display:none}
 #nextLook{font-weight:650}
 .tert{flex-wrap:wrap;row-gap:4px}
+#shareSet{font-weight:650}
+/* v0.8.7: picking state — show the shot, dimmed, and hide every control until the pick is ready */
+#review.picking .hero img{filter:brightness(.55) saturate(.7);transition:filter .4s}
+#review.picking .hero::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.14) 50%,transparent 70%);background-size:220% 100%;animation:pickShimmer 1.2s linear infinite;pointer-events:none;border-radius:inherit}
+@keyframes pickShimmer{from{background-position:120% 0}to{background-position:-120% 0}}
+#review.picking .hero>span,#review.picking .fix-row,#review.picking #momentsLabel,#review.picking #moments,#review.picking #allToggle,#review.picking #allStrip,#review.picking .adjust-wrap,#review.picking .main-actions,#review.picking #hoNote,#review.picking .tert,#review.picking #rememberBox,#review.picking>p.muted{visibility:hidden}

@@ -744,6 +744,11 @@ async function capture(n) {
   b.status = 'saved'; await db.put('bursts', b);
   if (!S.handoff) { b.status = 'done'; b.picks = [0]; b.order = [0]; await db.put('bursts', b); S.busy = false; updateGalleryThumb(); return; }
 
+  // Waiting state: the middle frame, dimmed, and nothing to tap until the pick is ready.
+  revokeUrls();
+  const mid = frames[Math.floor(frames.length / 2)];
+  if (mid) $('heroImg').src = mid.toDataURL('image/jpeg', 0.7);
+  $('review').classList.add('picking');
   showSheet('review');
   $('revNote').textContent = t('picking');
   const scores = [];
@@ -886,6 +891,7 @@ async function openReview(burstId, fresh = false) {
   const photos = await db.photosOf(burstId);
   const first = b.picks?.[0] ?? 0;
   S.review = { b, photos, first, cur: first, kept: new Set(b.kept || []), fresh, all: false, bigger: !!b.edits?.[first]?.bigger };
+  $('review').classList.remove('picking');
   $('biggerBtn').classList.toggle('on', S.review.bigger); $('biggerBtn').textContent = t(S.review.bigger ? 'biggerUndo' : 'bigger');
   $('adjBright').value = b.handoff && S.prefs?.tone && S.prefs.tone === b.tone ? (S.prefs.bright || 0) : 0; $('adjWarm').value = TONE_WARM[b.tone] ?? 0;
   $('revNote').textContent = fresh ? t('nailed') : t('recent');
@@ -906,6 +912,8 @@ async function openReview(burstId, fresh = false) {
   $('rememberBtn').hidden = ho; $('rememberBox').hidden = true;
   if (!ho && S.fromFriend === burstId) $('revNote').textContent = t('fromFriend');
   $('nextLook').hidden = ho || !(S.prevSpot && S.fromFriend === burstId);
+  const nLooks = S.looks?.includes(burstId) ? S.looks.length : 0;
+  $('shareSet').hidden = ho || nLooks < 2; $('shareSet').textContent = t('shareSet', { n: nLooks });
   if (ho) S.lastHoBurst = burstId;
   showSheet('review');
   await showPhoto(first);
@@ -956,6 +964,27 @@ async function share() {
     catch (e) { if (e.name === 'AbortError') return; downloadFiles(files); toast(t('shareFallback')); }
   } else downloadFiles(files);
   db.log('shared', { round: S.round, burst: r.b.id, idx: i, method });
+}
+
+/** One tap: the chosen photo of every look shot here, in order, as one carousel post. */
+async function shareSet() {
+  const files = [];
+  for (const [k, id] of (S.looks || []).entries()) {
+    const live = S.review?.b.id === id;
+    const b = live ? S.review.b : await db.get('bursts', id); if (!b) continue;
+    const photos = live ? S.review.photos : await db.photosOf(id);
+    const i = live ? S.review.cur : (b.kept?.[0] ?? b.picks?.[0] ?? 0); if (!photos[i]) continue;
+    const ed = live ? { bright: +$('adjBright').value, warm: +$('adjWarm').value, bigger: !!S.review.bigger } : (b.edits?.[i] || { bright: 0, warm: TONE_WARM[b.tone] ?? 0, bigger: false });
+    const zoom = ed.bigger ? { z: 1.18, cx: b.cx ?? 0.5, keepFeet: b.lock === 'full' } : null;
+    files.push(new File([await fixPhoto(photos[i].blob, ed.bright, ed.warm, 0, zoom)], `shotlist-look-${k + 1}.jpg`, { type: 'image/jpeg' }));
+  }
+  if (!files.length) return;
+  let method = 'download';
+  if (navigator.canShare?.({ files })) {
+    try { await navigator.share({ files }); method = 'share'; }
+    catch (e) { if (e.name === 'AbortError') return; downloadFiles(files); toast(t('shareFallback')); }
+  } else downloadFiles(files);
+  db.log('shared_set', { round: S.round, n: files.length, method });
 }
 
 async function useAsRef() {
@@ -1115,9 +1144,10 @@ function bind() {
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) hero.addEventListener(ev, () => orig(false));
   $('keepBtn').onclick = keep;
   $('shareBtn').onclick = share;
+  $('shareSet').onclick = shareSet;
   $('handBack').onclick = () => {
     const last = S.lastHoBurst; showSheet(null); handBack();
-    if (last) { S.fromFriend = last; S.lastHoBurst = null; openReview(last, false); } // straight to the owner's pick
+    if (last) { S.fromFriend = last; S.lastHoBurst = null; S.looks = [...(S.looks || []).filter((x) => x !== last), last].slice(-10); openReview(last, false); } // straight to the owner's pick
   };
   $('biggerBtn').onclick = () => { const r = S.review; r.bigger = !r.bigger; $('biggerBtn').classList.toggle('on', r.bigger); $('biggerBtn').textContent = t(r.bigger ? 'biggerUndo' : 'bigger'); db.log('bigger', { on: r.bigger }); renderHero(); };
   $('momentBtn').onclick = () => { const r = S.review, ms = [...document.querySelectorAll('#moments [data-show]')].map((x) => +x.dataset.show); const nx = ms[(ms.indexOf(r.cur) + 1) % ms.length]; if (nx != null) showPhoto(nx); db.log('next_moment', {}); };
@@ -1177,7 +1207,6 @@ async function init() {
   await startStream();
   loop();
   setTimeout(() => ensureModel(), 300);
-  setTimeout(() => { const c = document.createElement('canvas'); c.width = c.height = 64; pose.detectObjects(c); }, 2500); // warm up the landmark finder
 }
 
 init();
