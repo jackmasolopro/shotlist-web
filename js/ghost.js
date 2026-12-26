@@ -17,9 +17,11 @@ export function ghostRect(srcJoints, iw, ih, target, W, H) {
   const x = (t.x0 + t.x1) / 2 - ((s.x0 + s.x1) / 2) * k;
   const y = (t.y0 + t.y1) / 2 - ((s.y0 + s.y1) / 2) * k;
   const r = { x, y, w: iw * k, h: ih * k };
-  // Keep the whole real person inside the frame with a little room (feet and shoes must stay visible).
+  // Full body (the target's ankles are in frame): keep the whole real person inside the frame with a little room,
+  // so feet and shoes stay visible. Three-quarter and half framings are meant to be cut, so leave them as fitted.
+  const wantsFeet = ['leftAnkle', 'rightAnkle'].some((k) => target[k] && target[k].y <= 0.97);
   const top = Math.max(r.y, H * 0.04), bottom = H * 0.94;
-  if (r.y + r.h > bottom && r.h > 0) {
+  if (wantsFeet && r.y + r.h > bottom && r.h > 0) {
     const z = (bottom - top) / r.h, cx = r.x + r.w / 2;
     return { x: cx - (r.w * z) / 2, y: top, w: r.w * z, h: r.h * z };
   }

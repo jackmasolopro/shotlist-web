@@ -37,7 +37,11 @@ const POSE = 'pose_landmarker_lite.task';
 
 /** Loads the live (VIDEO) detector. Resolves when ready. */
 export async function loadLive() {
-  video ??= await make('PoseLandmarker', POSE, 'VIDEO', { numPoses: 1 });
+  if (!video) {
+    video = await make('PoseLandmarker', POSE, 'VIDEO', { numPoses: 1 });
+    // The first inference compiles shaders and can freeze the page for a second or more: do it now, not at hand-off.
+    try { const c = document.createElement('canvas'); c.width = c.height = 64; c.getContext('2d').fillRect(0, 0, 64, 64); lastTs = Math.max(performance.now(), lastTs + 1); video.detectForVideo(c, lastTs); } catch {}
+  }
   return video;
 }
 

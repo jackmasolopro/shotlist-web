@@ -68,7 +68,12 @@ function plan(cand, sky, mean, lock, backlit = false) {
   const c = cand.col, f = cand.framing;
   // Crouching puts more sky behind them; against a bright sky that turns the face into a silhouette.
   const height = f === 'full' ? (sky > mean + 25 && !backlit ? 'crouch' : 'waist') : 'chest';
-  const pose = f === 'half' ? (c.side === 'left' ? 'cafe-seated' : 'half-hair') : f === 'threeQuarter' ? (c.side === 'centre' ? 'standing-full' : 'wall-lean') : c.side === 'centre' ? 'standing-full' : 'walk-lookback';
+  // Poses that need something to lean on or sit at only where the background is busy (streets, cafes, walls);
+  // in an open place (beach, park, plain backdrop) a lean or a seated pose just looks like floating.
+  const open = c.clutter < 12;
+  const pose = f === 'half' ? (c.side === 'left' && !open ? 'cafe-seated' : 'half-hair')
+    : f === 'threeQuarter' ? (c.side === 'centre' ? 'standing-full' : open ? 'walk-lookback' : 'wall-lean')
+    : c.side === 'centre' ? 'standing-full' : 'walk-lookback';
   const poseId = lock === 'lookback' || lock === 'noface' ? 'walk-lookback' : pose;
   const why = c.light > 0.75 ? 'whyLight' : c.clutter < 12 ? 'whyClean' : f === 'half' ? 'whyBusy' : 'whySpace';
   // Where the photographer stands: straight in front of the spot, further back for full body.
