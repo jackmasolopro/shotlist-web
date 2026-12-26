@@ -8,6 +8,11 @@ let mp, fileset, video, still, face, cpuOnly = false;
 /** Some browsers create the GPU detector but then fail on every frame; switch to CPU and rebuild. */
 export function useCPU() { cpuOnly = true; video = null; still = null; face = null; }
 
+// MediaPipe tries to post usage logs to a Google endpoint. The page's CSP blocks it anyway; answer it locally so
+// nothing is attempted and the console stays clean. Frames and photos were never part of it.
+const realFetch = globalThis.fetch.bind(globalThis);
+globalThis.fetch = (u, o) => (String(u?.url ?? u).includes('odml.pa.googleapis.com') ? Promise.resolve(new Response(null, { status: 204 })) : realFetch(u, o));
+
 async function lib() {
   mp ??= await import(base + 'mediapipe/vision_bundle.mjs');
   fileset ??= await mp.FilesetResolver.forVisionTasks(base + 'mediapipe/wasm');
@@ -46,8 +51,15 @@ export function detectVideo(el) {
   return fromMediaPipe(r.landmarks?.[0]);
 }
 
-/** Detects joints in a still image/canvas (sample import, burst ranking). */
+/** Detects joints in a still image/canvas (sample import, burst ranking). Reuses the live detector when it is
+ *  loaded: every MediaPipe task is its own ~15 MB WASM instance, and phones run out of memory fast. */
 export async function detectImage(img) {
+  if (video && img.width) {
+    try {
+      const ts = Math.max(performance.now(), lastTs + 1); lastTs = ts;
+      return fromMediaPipe(video.detectForVideo(img, ts).landmarks?.[0]);
+    } catch {}
+  }
   return (await detectWithMask(img, false)).joints;
 }
 
