@@ -361,3 +361,19 @@ body.panel-open .cam-top{opacity:0;pointer-events:none}
 .auto-bar.soon button{background:rgba(0,0,0,.15);color:var(--accent-ink)}
 .chip-btn.auto.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .carousel .plan img{width:72px;height:96px}
+@media (min-width:900px) and (min-aspect-ratio:1/1){
+  .sheet.panel{left:auto;right:24px;top:20px;bottom:20px;width:420px;max-height:none;border-radius:24px;border:1px solid var(--line)}
+  .sheet.panel .grab{display:none}
+}
+@media (max-height:720px){
+  .sheet.panel .fine{display:none}
+  .phead h1{font-size:18px}
+  .carousel .plan img{width:60px;height:80px}
+  .chips.scroll{margin-top:8px}
+  .panel .actions{margin-top:8px}
+  .panel .actions button{min-height:46px}
+}
+@media (min-width:900px) and (min-aspect-ratio:1/1){
+  #plans.carousel{flex-direction:column;overflow:visible;margin:0;padding:0}
+  .carousel .plan{flex:none;width:100%}
+}

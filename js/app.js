@@ -82,6 +82,13 @@ function fitVf() {
   const vf = $('vf'), open = document.body.classList.contains('panel-open');
   const panel = open && [...document.querySelectorAll('.sheet.panel')].find((x) => !x.hidden);
   if (!panel) { vf.style.transform = ''; vf.style.setProperty('--inv', 1); return; }
+  if (innerWidth >= 900 && innerWidth >= innerHeight) { // wide screen: the panel sits beside the viewfinder
+    const r = vf.getBoundingClientRect(), right = innerWidth - panel.offsetWidth - 48;
+    const k = Math.min(1, (innerHeight - 40) / vf.offsetHeight);
+    vf.style.transform = `translate(${Math.min(0, right - (vf.offsetLeft + vf.offsetWidth * (1 + k) / 2))}px, ${20 - vf.offsetTop}px) scale(${k.toFixed(3)})`;
+    vf.style.setProperty('--inv', (1 / k).toFixed(3));
+    return;
+  }
   const top = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0) + 10;
   const avail = innerHeight - panel.offsetHeight - top - 10;
   const k = Math.min(1, avail / vf.offsetHeight);
@@ -423,7 +430,7 @@ function renderPlans() {
     return;
   }
   const p0 = r.plans[sp.sel];
-  $('pins').innerHTML = r.plans.map((p, i) => pinsHTML(p, i, i === sp.sel)).join('');
+  $('pins').innerHTML = pinsHTML(r.plans[sp.sel], sp.sel, true); // alternatives live in the cards; one clear pin on the scene
   // Tone is a mock-up on the scene photo, kept apart from the real viewfinder.
   $('sceneImg').style.filter = r.tone === 'warm' ? 'sepia(.18) saturate(1.1)' : r.tone === 'cool' ? 'hue-rotate(-8deg) saturate(.95) brightness(1.02)' : 'none';
   $('toneTag').hidden = false; $('toneTag').textContent = t('mockTag');
