@@ -402,3 +402,11 @@ body.panel-open .coach{display:none}
 .onion{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.38;pointer-events:none;transition:opacity .5s}
 .onion.fit{opacity:0}
 .vf.mirror .onion{transform:scaleX(-1)}
+/* v0.9: review — the next step (another look / post them all) reads as an action; the rest steps back */
+.tert .link{color:var(--muted);font-weight:500}
+.tert #nextLook,.tert #shareSet{color:var(--accent);font-weight:650;border:1px solid rgba(255,214,10,.35);border-radius:999px;padding:6px 14px;min-height:36px}
+.tert.next-row{gap:10px;margin-top:12px}
+.tert.next-row:not(:has(button:not([hidden]))){display:none}
+/* v0.9: the signature entry reads as a button, not a greyed-out tab */
+.modes #aiBtn{color:#fff;background:rgba(255,214,10,.14);border:1px solid rgba(255,214,10,.45);border-radius:999px;padding:6px 14px}
+.modes #aiBtn .ic{color:var(--accent)}

@@ -591,7 +591,7 @@ function computeChecks(live) {
 function renderChecks() {
   const el = $('checks'), c = S.checks;
   if (!S.handoff || !c) { el.hidden = true; return; }
-  el.hidden = false;
+  el.hidden = false; $('ready').hidden = true; // the checks say it better than "adjusting light"
   const all = c.length > 1 && c.every((x) => x.ok);
   const html = c.map((x) => `<span class="ck ${x.ok ? 'ok' : ''}"><i></i>${esc(t('ck_' + x.k))}${!x.ok && x.hint ? ` · ${esc(t('fd_' + x.hint))}` : ''}</span>`).join('') + (all ? `<b class="ck-all">${esc(t('allSet'))}</b>` : '');
   if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; el.classList.toggle('all', all); }
