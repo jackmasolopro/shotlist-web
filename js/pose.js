@@ -78,3 +78,20 @@ export async function faceQuality(img) {
     return null;
   }
 }
+
+let objects = null;
+/** Things in the scene a person can stand next to (for "stand left of the boat"), on-device. Labels are COCO names. */
+export async function detectObjects(img) {
+  try {
+    objects ??= make('ObjectDetector', 'efficientdet_lite2.tflite', 'IMAGE', { scoreThreshold: 0.3, maxResults: 8 });
+    const d = await objects;
+    const W = img.width, H = img.height;
+    return (d.detect(img).detections || []).map((x) => {
+      const b = x.boundingBox, c = x.categories?.[0];
+      return { label: c?.categoryName, score: c?.score ?? 0, x0: b.originX / W, y0: b.originY / H, x1: (b.originX + b.width) / W, y1: (b.originY + b.height) / H };
+    }).filter((o) => o.label);
+  } catch (e) {
+    console.warn(e);
+    return [];
+  }
+}

@@ -283,6 +283,7 @@ async function aiShoot() {
   unlockAudio(); askMotion();
   flash();
   S.spot = { ...S.spot, frames: [scanFrame()], cur: 0, shift: 0, sel: 0 };
+  findLandmarks(S.spot.frames[0]);
   if (S.prefs?.lock && !S.prefSkip && !S.spot.lock) { S.spot.lock = S.prefs.lock; S.spot.fromPref = true; }
   computePlans();
   showSheet('spot');
@@ -312,6 +313,32 @@ async function scan() {
   showSheet('spot');
 }
 
+// ---------- landmarks: "stand left of the boat" instead of "left side of the frame" ----------
+const LANDMARKS = new Set(['boat', 'bench', 'chair', 'umbrella', 'potted plant', 'car', 'bicycle', 'motorcycle', 'dining table', 'couch', 'surfboard', 'fire hydrant', 'stop sign', 'traffic light', 'clock', 'vase', 'bus', 'truck', 'parking meter', 'kite', 'bed', 'tv', 'dog', 'horse']);
+async function findLandmarks(f) {
+  if (f.objs) return;
+  try {
+    const img = await loadImg(f.full); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0);
+    f.objs = (await pose.detectObjects(c)).filter((o) => LANDMARKS.has(o.label) && o.score >= 0.45 && o.x1 - o.x0 < 0.7 && o.y1 > 0.45 && (o.x1 - o.x0) * (o.y1 - o.y0) > 0.02);
+  } catch { f.objs = []; }
+  db.log('landmarks', { n: f.objs.length });
+  if (S.spot.frames[S.spot.cur] === f && !$('spot').hidden) computePlans();
+}
+/** Where to stand, in words a person can act on: next to a real thing in the scene when there is one. */
+function landmarkFor(p, f) {
+  const objs = f?.objs; if (!objs?.length) return null;
+  const px = viewX(p.x);
+  let best = null;
+  for (const o of objs) {
+    const cx = viewX((o.x0 + o.x1) / 2), d = Math.abs(cx - px);
+    if (d < 0.45 && (!best || d < best.d)) best = { o, cx, d };
+  }
+  if (!best) return null;
+  const rel = best.d < 0.07 ? 'front' : px < best.cx ? 'left' : 'right';
+  return { label: best.o.label, rel };
+}
+const whereText = (p) => (p.lm ? t('lm_' + p.lm.rel, { obj: t('obj_' + p.lm.label.replace(' ', '_')) }) : t('at_' + viewSide(p)));
+
 function computePlans() {
   const sp = S.spot, f = sp.frames[sp.cur];
   let res = findSpot(f.gray, f.w, f.h, { lock: sp.lock, shift: sp.shift, rgb: f.rgb });
@@ -329,7 +356,8 @@ function computePlans() {
     if (ref.borrow.tone) res.tone = ref.tone;
     if (ref.borrow.pose && !ref.sample.joints) conflict = t('conflictNoPerson');
   }
-  sp.res = res; sp.sel = 0; sp.conflict = conflict;
+  if (!res.low) res = { ...res, plans: res.plans.map((p) => ({ ...p, lm: landmarkFor(p, f) })) };
+  sp.res = res; sp.sel = Math.min(sp.sel || 0, (res.plans?.length || 1) - 1); sp.conflict = conflict;
   db.log('plans_shown', { round: S.round, lock: sp.lock, shift: sp.shift, low: !!res.low, ref: !!ref, frames: sp.frames.length });
   renderPlans();
 }
@@ -440,7 +468,7 @@ function renderPlans() {
       <img alt="" src="${poseThumb(p)}">
       <span class="pt"><span class="tag ${i ? '' : 'top'}">${i ? esc(t('altPlan', { n: i + 1 })) : esc(t('mainPlan'))}</span>
         <b>${esc(poseName(p))}</b>
-        <small>${esc(t('at_' + viewSide(p)))} · ${esc(t('fr_' + p.framing))}</small>
+        <small>${esc(whereText(p))} · ${esc(t('fr_' + p.framing))}</small>
         <small class="why">${esc(t('why'))}${esc(t(p.why))}</small></span>
     </button>`).join('');
   $('plans').querySelector('.main')?.scrollIntoView({ block: 'nearest', inline: 'center' });
@@ -458,7 +486,7 @@ function usePlan() {
   // Show both people where they go before the phone changes hands.
   $('pins').innerHTML = pinsHTML(p, sp.sel, true);
   const lockTxt = sp.lock ? ' ' + t('keepLine', { what: t('lk_' + sp.lock) }) : '';
-  $('briefSubject').textContent = `${t('subjectLine', { where: t('at_' + viewSide(p)), pose: poseName(p) })}${lockTxt}`;
+  $('briefSubject').textContent = `${t('subjectLine', { where: whereText(p), pose: poseName(p) })}${lockTxt}`;
   $('briefHolder').textContent = `${t('ht_' + p.height)} ${t('ds_' + p.distance)}`;
   $('briefPose').src = poseThumb(p);
   $('briefCue').textContent = poseCue(p);
@@ -1139,6 +1167,7 @@ async function init() {
   await startStream();
   loop();
   setTimeout(() => ensureModel(), 300);
+  setTimeout(() => { const c = document.createElement('canvas'); c.width = c.height = 64; pose.detectObjects(c); }, 2500); // warm up the landmark finder
 }
 
 init();
