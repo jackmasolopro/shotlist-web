@@ -842,8 +842,14 @@ async function openReview(burstId, fresh = false) {
   $('allStrip').hidden = true;
   $('allToggle').hidden = photos.length < 2;
   $('allToggle').textContent = t('allOriginals', { n: photos.length });
-  $('handBack').hidden = !S.handoff;
-  $('rememberBtn').hidden = !!S.handoff; $('rememberBox').hidden = true;
+  // Hand-off: the friend sees this round only, and can only hand back or shoot again. Keep / share are the owner's.
+  const ho = !!S.handoff;
+  $('hoReview').hidden = !ho; $('hoNote').hidden = !ho;
+  for (const id of ['keepBtn', 'shareBtn']) $(id).parentElement.hidden = ho;
+  $('useAsRef').parentElement.hidden = ho;
+  $('rememberBtn').hidden = ho; $('rememberBox').hidden = true;
+  if (!ho && S.fromFriend === burstId) $('revNote').textContent = t('fromFriend');
+  if (ho) S.lastHoBurst = burstId;
   showSheet('review');
   await showPhoto(first);
 }
@@ -1050,7 +1056,11 @@ function bind() {
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) hero.addEventListener(ev, () => orig(false));
   $('keepBtn').onclick = keep;
   $('shareBtn').onclick = share;
-  $('handBack').onclick = () => { showSheet(null); handBack(); };
+  $('handBack').onclick = () => {
+    const last = S.lastHoBurst; showSheet(null); handBack();
+    if (last) { S.fromFriend = last; S.lastHoBurst = null; openReview(last, false); } // straight to the owner's pick
+  };
+  $('retakeBtn').onclick = () => { showSheet(null); db.log('retake', { round: S.round }); };
   $('useAsRef').onclick = useAsRef;
   $('revBack').onclick = closeSheets;
 

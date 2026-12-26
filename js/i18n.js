@@ -1,5 +1,6 @@
 // English is the default; Simplified Chinese when the browser prefers zh. Overridable in Settings.
 const en = {
+  retake: 'Shoot again', hoNote: 'Keeping and sharing are for the phone’s owner. Nothing leaves this phone.', fromFriend: 'Your friend’s shots — keep your favourite',
   autoShoot: 'Auto-shoot when all ticked', autoArmed: 'Auto on · shoots when all are ticked', autoSoon: 'Shooting…', autoTimeout: 'Didn’t auto-shoot. Just press the shutter.', autoOffToast: 'Auto-shoot off.',
   ck_person: 'In frame', ck_head: 'Head', ck_feet: 'Shoes', ck_spot: 'Spot', ck_pose: 'Pose', allSet: 'All set — shoot now',
   previewTag: 'Finished-look mock-up',
@@ -11,7 +12,7 @@ const en = {
   prefUsing: 'Using your saved style: {what}.', prefSkip: 'Not this time', prefSkipped: 'Saved style off for this shot only.',
   myStyle: 'My saved style', prefNone: 'Nothing saved. After a shot you like, tap “Remember how this was shot”.', prefClear: 'Clear saved style', prefCleared: 'Saved style cleared. Photos are untouched.',
   findSpot: 'Find my spot', sample: 'Sample',
-  lockFull: 'Lock: full body + shoes', lockHalf: 'Lock: half body', another: 'Show another',
+  lockFull: 'Full body + shoes', lockHalf: 'Half body', another: 'Show another',
   mainPlan: 'Best pick', usePlan: 'Use plan {n} — hand the phone over', backToCamera: 'Back to camera',
   justShoot: 'Just shoot — this spot is fine.', lowDark: 'Too dark to plan. Move towards a window or a light.', lowUnsure: 'Nothing here clearly beats a straight shot.',
   at_left: 'Left side', at_centre: 'Centre', at_right: 'Right side',
@@ -136,7 +137,7 @@ const en = {
   packWall: 'Leaning on a wall', packWallTip: 'Phone at chest height, whole body in frame.',
   packStairs: 'Sitting on stairs', packStairsTip: 'Crouch to their eye level. Leave space above the head.',
   aiShoot: 'AI, help me shoot', addRef: 'Add a reference', importRef: 'Import a reference photo', stop: 'Stop',
-  outline: 'Pose guide', naturalBurst: 'Natural burst', scanNote: 'Planned from what the camera sees now.', scanMore: 'Slowly pan for up to 8 s for a better spot',
+  outline: 'Pose guide', naturalBurst: 'Natural burst', scanNote: 'Planned from what the camera sees now.', scanMore: 'Pan slowly for a better spot',
   scanning: 'Pan slowly… {n} frames, {s}s left', mustKeep: 'Must keep', lockBg: 'Background', lockLookback: 'Walk + look back', lockNoFace: 'No face',
   borrowPose: 'Pose', borrowComp: 'Framing', borrowTone: 'Tone', removeRef: 'Remove',
   conflictComp: 'Your lock ({lock}) wins over the reference framing ({ref}); only its pose is borrowed.', conflictNoPerson: 'No person found in the reference, so its pose can’t be borrowed.',
@@ -161,6 +162,7 @@ const en = {
 };
 
 const zh = {
+  retake: '再拍一次', hoNote: '留下和分享由手机主人决定，照片不会离开这台手机。', fromFriend: '朋友拍好了，挑你喜欢的',
   autoShoot: '全部打勾就自动拍', autoArmed: '已开自动：全部打勾就拍', autoSoon: '即将拍摄…', autoTimeout: '没自动拍，直接按快门就行。', autoOffToast: '已关自动拍。',
   ck_person: '入画', ck_head: '头', ck_feet: '鞋', ck_spot: '站位', ck_pose: '姿势', allSet: '都对了，可以拍',
   previewTag: '成片示意',
@@ -172,7 +174,7 @@ const zh = {
   prefUsing: '已按你记住的拍法：{what}。', prefSkip: '这次不用', prefSkipped: '只有这一次不用，记住的拍法没变。',
   myStyle: '我记住的拍法', prefNone: '还没有。拍到喜欢的照片后，点「记住这次拍法」。', prefClear: '清除记住的拍法', prefCleared: '已清除，照片不受影响。',
   findSpot: '帮我找机位', sample: '样片',
-  lockFull: '锁定：全身+鞋', lockHalf: '锁定：半身', another: '换一个',
+  lockFull: '全身+鞋', lockHalf: '半身', another: '换一个',
   mainPlan: '首推', usePlan: '用方案 {n}，交给朋友', backToCamera: '回到相机',
   justShoot: '直接拍就好，这里没问题。', lowDark: '太暗了，没法给方案。往窗边或灯光处挪一挪。', lowUnsure: '这里没有明显比直接拍更好的方案。',
   at_left: '画面左侧', at_centre: '画面中间', at_right: '画面右侧',
@@ -296,7 +298,7 @@ const zh = {
   packWall: '靠墙站', packWallTip: '手机在胸口高度，让全身都在画面里。',
   packStairs: '坐台阶', packStairsTip: '蹲到和对方眼睛一样高，头顶留点空。',
   aiShoot: 'AI 帮我拍', addRef: '加参考图', importRef: '导入参考图', stop: '停止',
-  outline: '示范人像', naturalBurst: '自然短连拍', scanNote: '按镜头当前画面给出方案。', scanMore: '慢慢转一圈（最多 8 秒）找更好的位置',
+  outline: '示范人像', naturalBurst: '自然短连拍', scanNote: '按镜头当前画面给出方案。', scanMore: '慢转一圈，找更好的位置',
   scanning: '慢慢转动… 已取 {n} 帧，剩 {s} 秒', mustKeep: '必须保留', lockBg: '背景', lockLookback: '走路回头', lockNoFace: '不露脸',
   borrowPose: '姿势', borrowComp: '构图', borrowTone: '色调', removeRef: '移除',
   conflictComp: '你锁定的「{lock}」优先于参考图的「{ref}」构图，只借用它的姿势。', conflictNoPerson: '参考图里没找到人，借不了姿势。',
