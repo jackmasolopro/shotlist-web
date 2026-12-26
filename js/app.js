@@ -1027,7 +1027,8 @@ async function recoverOrphans() {
 
 function bind() {
   $('fileInput').addEventListener('change', (e) => { importFiles(e.target.files); e.target.value = ''; });
-  $('aiBtn').onclick = aiShoot;
+  $('aiBtn').onclick = () => { if (!$('coach').hidden) { $('coach').hidden = true; try { localStorage.setItem('coach1', '1'); } catch {} } aiShoot(); };
+  try { $('coach').hidden = !!localStorage.getItem('coach1'); } catch { $('coach').hidden = true; }
   $('refBtn').onclick = $('refAdd2').onclick = openRefs;
   $('importBtn').onclick = () => $('fileInput').click();
   $('refGrid').addEventListener('click', async (e) => {

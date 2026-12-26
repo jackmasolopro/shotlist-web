@@ -384,3 +384,9 @@ body.panel-open .cam-top{opacity:0;pointer-events:none}
 .vf.bursting{box-shadow:inset 0 0 0 4px var(--accent)}
 .vf.bursting::after{content:"";position:absolute;inset:0;border:4px solid var(--accent);pointer-events:none;z-index:6;animation:pulse .5s ease-in-out infinite alternate}
 @keyframes pulse{from{opacity:.4}to{opacity:1}}
+.chip-btn{white-space:nowrap}
+.coach{position:relative;width:max-content;max-width:90vw;margin:0 auto 10px;background:#fff;color:#000;font-size:13px;font-weight:650;padding:7px 12px;border-radius:12px;transform:translateX(46px);animation:coachIn .5s var(--ease) both .6s}
+.coach::after{content:"";position:absolute;left:50%;bottom:-6px;width:12px;height:12px;background:#fff;transform:translateX(-50%) rotate(45deg);border-radius:2px}
+.coach[hidden]{display:none}
+@keyframes coachIn{from{opacity:0;transform:translate(46px,6px)}to{opacity:1;transform:translateX(46px)}}
+body.panel-open .coach{display:none}

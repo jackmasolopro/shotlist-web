@@ -1,12 +1,13 @@
 // English is the default; Simplified Chinese when the browser prefers zh. Overridable in Settings.
 const en = {
+  coach: 'Getting a friend to take it? Start here', 
   notQuite: 'Not quite?', bigger: 'Make me bigger', biggerUndo: 'Undo · original framing', otherMoment: 'Another moment',
   retake: 'Shoot again', hoNote: 'Keeping and sharing are for the phone’s owner. Nothing leaves this phone.', fromFriend: 'Your friend’s shots — keep your favourite',
-  autoShoot: 'Auto-shoot when all ticked', autoArmed: 'Auto on · shoots when all are ticked', autoSoon: 'Shooting…', autoTimeout: 'Didn’t auto-shoot. Just press the shutter.', autoOffToast: 'Auto-shoot off.',
+  autoShoot: 'Auto-shoot', autoArmed: 'Auto on · shoots when all are ticked', autoSoon: 'Shooting…', autoTimeout: 'Didn’t auto-shoot. Just press the shutter.', autoOffToast: 'Auto-shoot off.',
   ck_person: 'In frame', ck_head: 'Head', ck_feet: 'Shoes', ck_spot: 'Spot', ck_pose: 'Pose', allSet: 'All set — shoot now',
   previewTag: 'Finished-look mock-up',
   adjustLbl: 'Adjust brightness & colour', standHere: 'Stand here', shootHere: 'Shoot from here',
-  mockTag2: 'Mock-up on your scene · demo person photos from Pexels', altPlan: 'Option {n}',
+  mockTag2: 'Mock-up · person photos: Pexels', altPlan: 'Option {n}',
   rememberBtn: 'Remember how this was shot…', rememberIntro: 'Saved only on this phone. Next time it is the starting point; you can change it for one shot or clear it in Settings.',
   remLock: 'Must keep: {what}', remTone: 'Colour: {tone}, with this brightness', rememberSave: 'Remember', cancel: 'Cancel',
   rememberedToast: 'Remembered on this phone. Clear it any time in Settings.', nothingToRemember: 'Nothing to remember for this shot.',
@@ -143,7 +144,7 @@ const en = {
   borrowPose: 'Pose', borrowComp: 'Framing', borrowTone: 'Tone', removeRef: 'Remove',
   conflictComp: 'Your lock ({lock}) wins over the reference framing ({ref}); only its pose is borrowed.', conflictNoPerson: 'No person found in the reference, so its pose can’t be borrowed.',
   refPose: 'Reference pose', mockTag: 'Mock-up', toneLine: 'Suggested tone: {tone} (preview only)', tone_warm: 'warm', tone_natural: 'natural', tone_cool: 'cool',
-  seePositions: 'Use this · see where to stand', briefTitle: 'Who does what', whoSubject: 'You (in the photo)', whoHolder: 'Your friend (holding the phone)',
+  seePositions: 'Use this', briefTitle: 'Who does what', whoSubject: 'You (in the photo)', whoHolder: 'Your friend (holding the phone)',
   subjectLine: 'Stand at: {where}. Pose: {pose}.', keepLine: 'Must keep: {what}.',
   lk_full: 'full body + shoes', lk_half: 'half body', lk_background: 'the background', lk_lookback: 'walking + looking back', lk_noface: 'no face shown',
   handOver: 'Hand the phone over', hint_shoesOut: 'Shoes are about to leave the frame — tilt the phone down', hint_headCut: 'Head is cut off — tilt up a little',
@@ -163,9 +164,10 @@ const en = {
 };
 
 const zh = {
+  coach: '想让朋友帮你拍？从这里开始',
   notQuite: '不太满意？', bigger: '人再大点', biggerUndo: '还原原图构图', otherMoment: '换个瞬间',
   retake: '再拍一次', hoNote: '留下和分享由手机主人决定，照片不会离开这台手机。', fromFriend: '朋友拍好了，挑你喜欢的',
-  autoShoot: '全部打勾就自动拍', autoArmed: '已开自动：全部打勾就拍', autoSoon: '即将拍摄…', autoTimeout: '没自动拍，直接按快门就行。', autoOffToast: '已关自动拍。',
+  autoShoot: '打勾自动拍', autoArmed: '已开自动：全部打勾就拍', autoSoon: '即将拍摄…', autoTimeout: '没自动拍，直接按快门就行。', autoOffToast: '已关自动拍。',
   ck_person: '入画', ck_head: '头', ck_feet: '鞋', ck_spot: '站位', ck_pose: '姿势', allSet: '都对了，可以拍',
   previewTag: '成片示意',
   adjustLbl: '调整明暗和色调', standHere: '人站这里', shootHere: '从这里拍',
@@ -305,7 +307,7 @@ const zh = {
   borrowPose: '姿势', borrowComp: '构图', borrowTone: '色调', removeRef: '移除',
   conflictComp: '你锁定的「{lock}」优先于参考图的「{ref}」构图，只借用它的姿势。', conflictNoPerson: '参考图里没找到人，借不了姿势。',
   refPose: '参考图姿势', mockTag: '示意', toneLine: '建议色调：{tone}（仅示意）', tone_warm: '暖调', tone_natural: '自然', tone_cool: '冷调',
-  seePositions: '用这个，看两人站位', briefTitle: '两人分工', whoSubject: '你（被拍的人）', whoHolder: '朋友（拿手机的人）',
+  seePositions: '就用这个', briefTitle: '两人分工', whoSubject: '你（被拍的人）', whoHolder: '朋友（拿手机的人）',
   subjectLine: '站在：{where}。姿势：{pose}。', keepLine: '必须保留：{what}。',
   lk_full: '全身+鞋', lk_half: '半身', lk_background: '背景', lk_lookback: '走路回头', lk_noface: '不露脸',
   handOver: '交给朋友拍', hint_shoesOut: '鞋快出框了：手机稍往下转', hint_headCut: '头被切了，镜头往上一点',
