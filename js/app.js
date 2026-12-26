@@ -82,7 +82,7 @@ function fitVf() {
   const vf = $('vf'), open = document.body.classList.contains('panel-open');
   const panel = open && [...document.querySelectorAll('.sheet.panel')].find((x) => !x.hidden);
   if (!panel) { vf.style.transform = ''; vf.style.setProperty('--inv', 1); return; }
-  if (innerWidth >= 900 && innerWidth >= innerHeight) { // wide screen: the panel sits beside the viewfinder
+  if (innerWidth >= innerHeight && (innerWidth >= 900 || innerHeight <= 560)) { // wide screen or landscape phone: the panel sits beside the viewfinder
     const r = vf.getBoundingClientRect(), right = innerWidth - panel.offsetWidth - 48;
     const k = Math.min(1, (innerHeight - 40) / vf.offsetHeight);
     vf.style.transform = `translate(${Math.min(0, right - (vf.offsetLeft + vf.offsetWidth * (1 + k) / 2))}px, ${20 - vf.offsetTop}px) scale(${k.toFixed(3)})`;
@@ -338,11 +338,13 @@ function landmarkFor(p, f) {
   const px = viewX(p.x);
   let best = null;
   for (const o of objs) {
-    const cx = viewX((o.x0 + o.x1) / 2), d = Math.abs(cx - px);
-    if (d < 0.45 && (!best || d < best.d)) best = { o, cx, d };
+    const a = viewX(o.x0), b = viewX(o.x1), l = Math.min(a, b), r = Math.max(a, b);
+    const inside = px >= l && px <= r, d = inside ? 0 : Math.min(Math.abs(px - l), Math.abs(px - r));
+    // Only things right next to the spot help; a boat across the frame doesn't tell anyone where to stand.
+    if (d < 0.16 && (!best || d < best.d)) best = { o, cx: (l + r) / 2, d, inside };
   }
   if (!best) return null;
-  const rel = best.d < 0.07 ? 'front' : px < best.cx ? 'left' : 'right';
+  const rel = best.inside ? 'front' : px < best.cx ? 'left' : 'right';
   return { label: best.o.label, rel };
 }
 const whereText = (p) => (p.lm ? t('lm_' + p.lm.rel, { obj: t('obj_' + p.lm.label.replace(' ', '_')) }) : t('at_' + viewSide(p)));
@@ -562,7 +564,7 @@ function startHandoff(p) {
   S.ghost = null; S.guide = { state: 'guide', limb: null };
   ghostFor(p).then((g) => { if (S.handoff?.plan === p) { S.ghost = g; drawOverlay(); } });
   $('refImg').src = poseThumb(p);
-  $('refCard').hidden = false; $('refCard').classList.remove('big');
+  $('refCard').hidden = false; $('refCard').classList.remove('big'); $('refCard').setAttribute('aria-label', t('refCardLbl'));
   $('entry').hidden = true; $('hoTools').hidden = false;
   $('handBackTop').hidden = false; $('explainBtn').hidden = !S.settings.test;
   $('ready').hidden = false;
@@ -929,7 +931,7 @@ async function openReview(burstId, fresh = false) {
   $('biggerBtn').classList.toggle('on', S.review.bigger); $('biggerBtn').textContent = t(S.review.bigger ? 'biggerUndo' : 'bigger');
   $('adjBright').value = b.handoff && S.prefs?.tone && S.prefs.tone === b.tone ? (S.prefs.bright || 0) : 0; $('adjWarm').value = TONE_WARM[b.tone] ?? 0;
   $('revNote').textContent = fresh ? t('nailed') : t('recent');
-  const thumbs = (list) => list.filter((i) => photos[i]).map((i) => `<button data-show="${i}"><img alt="" src="${url(photos[i].blob)}"></button>`).join('');
+  const thumbs = (list) => list.filter((i) => photos[i]).map((i) => `<button data-show="${i}" aria-label="${esc(t('photoN', { n: i + 1 }))}"><img alt="" src="${url(photos[i].blob)}"></button>`).join('');
   const moments = (b.moments || []).filter((i) => photos[i]);
   $('moments').innerHTML = thumbs([first, ...moments]);
   $('moments').hidden = $('momentsLabel').hidden = photos.length < 2;
