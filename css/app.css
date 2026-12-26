@@ -390,3 +390,5 @@ body.panel-open .cam-top{opacity:0;pointer-events:none}
 .coach[hidden]{display:none}
 @keyframes coachIn{from{opacity:0;transform:translate(46px,6px)}to{opacity:1;transform:translateX(46px)}}
 body.panel-open .coach{display:none}
+#nextLook{font-weight:650}
+.tert{flex-wrap:wrap;row-gap:4px}

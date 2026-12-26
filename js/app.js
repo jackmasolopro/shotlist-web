@@ -619,6 +619,7 @@ function handBack() {
   $('entry').hidden = false;
   setHint(undefined);
   drawOverlay();
+  if (S.spot.frames.length && S.spot.res && !S.spot.res.low) S.prevSpot = { frames: S.spot.frames, cur: S.spot.cur, lock: S.spot.lock, sel: S.spot.sel, fromPref: S.spot.fromPref };
   S.spot = { frames: [], cur: 0, lock: S.spot.fromPref ? null : S.spot.lock, shift: 0, res: null, sel: 0 };
   S.prefSkip = false;
   startRound();
@@ -904,6 +905,7 @@ async function openReview(burstId, fresh = false) {
   $('biggerBtn').parentElement.hidden = ho; $('momentBtn').hidden = photos.length < 2;
   $('rememberBtn').hidden = ho; $('rememberBox').hidden = true;
   if (!ho && S.fromFriend === burstId) $('revNote').textContent = t('fromFriend');
+  $('nextLook').hidden = ho || !(S.prevSpot && S.fromFriend === burstId);
   if (ho) S.lastHoBurst = burstId;
   showSheet('review');
   await showPhoto(first);
@@ -1119,6 +1121,14 @@ function bind() {
   };
   $('biggerBtn').onclick = () => { const r = S.review; r.bigger = !r.bigger; $('biggerBtn').classList.toggle('on', r.bigger); $('biggerBtn').textContent = t(r.bigger ? 'biggerUndo' : 'bigger'); db.log('bigger', { on: r.bigger }); renderHero(); };
   $('momentBtn').onclick = () => { const r = S.review, ms = [...document.querySelectorAll('#moments [data-show]')].map((x) => +x.dataset.show); const nx = ms[(ms.indexOf(r.cur) + 1) % ms.length]; if (nx != null) showPhoto(nx); db.log('next_moment', {}); };
+  $('nextLook').onclick = () => {
+    const ps = S.prevSpot; if (!ps) return;
+    showSheet(null);
+    S.spot = { frames: ps.frames, cur: ps.cur, lock: ps.lock, fromPref: ps.fromPref, shift: 0, res: null, sel: (ps.sel + 1) % 3 };
+    db.log('next_look', { from: ps.sel });
+    showSheet('spot'); computePlans();
+    setTimeout(() => $('plans').querySelector('.main')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }), 350);
+  };
   $('retakeBtn').onclick = () => { showSheet(null); db.log('retake', { round: S.round }); };
   $('useAsRef').onclick = useAsRef;
   $('revBack').onclick = closeSheets;

@@ -1,5 +1,6 @@
 // English is the default; Simplified Chinese when the browser prefers zh. Overridable in Settings.
 const en = {
+  nextLook: 'Shoot the next look here →',
   lm_left: 'Left of {obj}', lm_right: 'Right of {obj}', lm_front: 'In front of {obj}',
   obj_boat: 'the boat', obj_bench: 'the bench', obj_chair: 'the chair', obj_umbrella: 'the umbrella', obj_potted_plant: 'the plant', obj_car: 'the car', obj_bicycle: 'the bike', obj_motorcycle: 'the motorbike', obj_dining_table: 'the table', obj_couch: 'the sofa', obj_surfboard: 'the surfboard', obj_fire_hydrant: 'the hydrant', obj_stop_sign: 'the sign', obj_traffic_light: 'the traffic light', obj_clock: 'the clock', obj_vase: 'the vase', obj_bus: 'the bus', obj_truck: 'the truck', obj_parking_meter: 'the parking meter', obj_kite: 'the kite', obj_bed: 'the bed', obj_tv: 'the TV', obj_dog: 'the dog', obj_horse: 'the horse',
   coach: 'Getting a friend to take it? Start here', 
@@ -166,6 +167,7 @@ const en = {
 };
 
 const zh = {
+  nextLook: '在这里再拍下一套 →',
   lm_left: '{obj}左边', lm_right: '{obj}右边', lm_front: '{obj}前面',
   obj_boat: '小船', obj_bench: '长椅', obj_chair: '椅子', obj_umbrella: '伞', obj_potted_plant: '盆栽', obj_car: '车', obj_bicycle: '自行车', obj_motorcycle: '摩托车', obj_dining_table: '桌子', obj_couch: '沙发', obj_surfboard: '冲浪板', obj_fire_hydrant: '消防栓', obj_stop_sign: '路牌', obj_traffic_light: '红绿灯', obj_clock: '钟', obj_vase: '花瓶', obj_bus: '公交车', obj_truck: '卡车', obj_parking_meter: '停车计时器', obj_kite: '风筝', obj_bed: '床', obj_tv: '电视', obj_dog: '狗', obj_horse: '马',
   coach: '想让朋友帮你拍？从这里开始',
