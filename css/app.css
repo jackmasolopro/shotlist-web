@@ -346,3 +346,18 @@ body.panel-open .cam-top{opacity:0;pointer-events:none}
 .scene-layer .pin{transform:translate(-50%,-50%) scale(var(--inv,1))}
 .scene-layer .pin.alt{transform:translate(-50%,-50%) scale(calc(var(--inv,1) * .86))}
 .scene-layer .tone-tag{transform:scale(var(--inv,1));transform-origin:top right}
+/* v0.8 must-keep checks + auto */
+.checks{position:absolute;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 112px);display:flex;gap:6px;align-items:center;z-index:5;padding:6px;border-radius:999px;background:rgba(0,0,0,.42);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid var(--line);width:max-content;max-width:94vw;flex-wrap:wrap;justify-content:center;transition:background .25s}
+.ck{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;color:rgba(255,255,255,.75);padding:4px 9px;border-radius:999px;background:rgba(255,255,255,.08)}
+.ck i{width:14px;height:14px;border-radius:50%;border:1.5px solid rgba(255,255,255,.55);display:inline-grid;place-items:center}
+.ck.ok{color:#fff;background:rgba(48,209,88,.22)}
+.ck.ok i{background:var(--ok);border-color:var(--ok)}
+.ck.ok i::after{content:"";width:6px;height:3px;border-left:2px solid #00290d;border-bottom:2px solid #00290d;transform:rotate(-45deg) translate(1px,-1px)}
+.checks.all{background:rgba(20,90,45,.55)}
+.ck-all{font-size:12.5px;color:#b9ffcf;padding:0 8px}
+.auto-bar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 218px);display:flex;align-items:center;gap:10px;z-index:6;background:var(--glass);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border:1px solid var(--line);border-radius:999px;padding:6px 6px 6px 14px;font-size:13.5px;font-weight:600;width:max-content;max-width:94vw}
+.auto-bar button{min-height:32px;padding:4px 12px;border-radius:999px;background:rgba(255,255,255,.14);font-size:13px}
+.auto-bar.soon{background:rgba(255,214,10,.92);color:var(--accent-ink)}
+.auto-bar.soon button{background:rgba(0,0,0,.15);color:var(--accent-ink)}
+.chip-btn.auto.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.carousel .plan img{width:72px;height:96px}

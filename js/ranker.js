@@ -41,10 +41,12 @@ export function lockOk(lock, joints) {
 }
 
 /** Gains for a neutral, natural correction: grey-world white balance and exposure, gently clamped. */
-export function autoGains(r, g, b) {
+export function autoGains(r, g, b, neutral = null) {
   const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-  const avg = (r + g + b) / 3;
   const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
   const exp = clamp(118 / Math.max(lum, 1), 0.85, 1.35);
-  return [r, g, b].map((c) => clamp(avg / Math.max(c, 1), 0.88, 1.12) * exp);
+  // No neutral reference -> leave colour alone (only exposure). With one, nudge it gently towards grey.
+  if (!neutral) return [exp, exp, exp];
+  const avg = (neutral[0] + neutral[1] + neutral[2]) / 3;
+  return neutral.map((c) => clamp(avg / Math.max(c, 1), 0.94, 1.06) * exp);
 }

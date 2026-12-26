@@ -36,7 +36,7 @@ export function drawGhost(ctx, g, target, W, H, { state = 'guide', limb = null, 
   if (!r) return false;
   ctx.save();
   if (state === 'match') {
-    ctx.globalAlpha = alpha ?? 0.28;
+    ctx.globalAlpha = alpha ?? 0.12;
     ctx.shadowColor = 'rgba(80,230,150,.95)'; ctx.shadowBlur = W * 0.02;
   } else {
     ctx.globalAlpha = alpha ?? 0.55;

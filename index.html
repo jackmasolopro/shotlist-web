@@ -32,6 +32,8 @@
   </div>
   <button id="refCard" class="ref-card" hidden><img id="refImg" alt=""></button>
   <div id="hint" class="hint" hidden></div>
+  <div id="checks" class="checks" hidden aria-live="polite"></div>
+  <div id="autoBar" class="auto-bar" hidden><span id="autoText"></span><button id="autoCancel" data-i="cancel"></button></div>
   <div id="scanBar" class="scan-bar" hidden><span id="scanText"></span><button id="scanStop" data-i="stop"></button></div>
   <div id="flash" class="flash"></div>
   <div id="camMsg" class="cam-msg" hidden></div>
@@ -42,6 +44,7 @@
       <button id="refBtn" hidden></button>
     </div>
     <div id="hoTools" class="find" hidden>
+      <button id="autoBtn" class="chip-btn auto" data-i="autoShoot"></button>
       <button id="outlineBtn" class="chip-btn on" data-i="outline"></button>
       <button id="burstBtn" class="chip-btn" data-i="naturalBurst"></button>
     </div>
@@ -184,7 +187,7 @@
   <p id="storage" class="muted"></p>
   <h2 data-i="limits"></h2>
   <p class="muted" data-i="limitsBody"></p>
-  <p class="muted small">Shotlist web prototype · v0.7 (redesign: live-view plans, glass UI)</p>
+  <p class="muted small">Shotlist web prototype · v0.8 (must-keep checks + auto-shoot)</p>
 </section>
 
 

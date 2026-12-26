@@ -1,5 +1,8 @@
 // English is the default; Simplified Chinese when the browser prefers zh. Overridable in Settings.
 const en = {
+  autoShoot: 'Auto-shoot when all ticked', autoArmed: 'Auto on · shoots when all are ticked', autoSoon: 'Shooting…', autoTimeout: 'Didn’t auto-shoot. Just press the shutter.', autoOffToast: 'Auto-shoot off.',
+  ck_person: 'In frame', ck_head: 'Head', ck_feet: 'Shoes', ck_spot: 'Spot', ck_pose: 'Pose', allSet: 'All set — shoot now',
+  previewTag: 'Finished-look mock-up',
   adjustLbl: 'Adjust brightness & colour', standHere: 'Stand here', shootHere: 'Shoot from here',
   mockTag2: 'Mock-up on your scene · demo person photos from Pexels', altPlan: 'Option {n}',
   rememberBtn: 'Remember how this was shot…', rememberIntro: 'Saved only on this phone. Next time it is the starting point; you can change it for one shot or clear it in Settings.',
@@ -158,6 +161,9 @@ const en = {
 };
 
 const zh = {
+  autoShoot: '全部打勾就自动拍', autoArmed: '已开自动：全部打勾就拍', autoSoon: '即将拍摄…', autoTimeout: '没自动拍，直接按快门就行。', autoOffToast: '已关自动拍。',
+  ck_person: '入画', ck_head: '头', ck_feet: '鞋', ck_spot: '站位', ck_pose: '姿势', allSet: '都对了，可以拍',
+  previewTag: '成片示意',
   adjustLbl: '调整明暗和色调', standHere: '人站这里', shootHere: '从这里拍',
   mockTag2: '画面为示意 · 示范真人照来自 Pexels', altPlan: '备选 {n}',
   rememberBtn: '记住这次拍法…', rememberIntro: '只存在这台手机上。下次作为起点，单次可以改，也可以在设置里清除。',

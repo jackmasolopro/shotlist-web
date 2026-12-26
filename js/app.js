@@ -7,7 +7,7 @@
 import { t, setLang, detectLang } from './i18n.js';
 import { PACKS, drawSkeleton, renderPackCard } from './packs.js';
 import { aspectFillJoints, placeAt, frameJoints, handoffHint, align, worstLimb, fitToFraming } from './posemath.js';
-import { drawGhost, loadImg } from './ghost.js';
+import { drawGhost, loadImg, ghostRect } from './ghost.js';
 import { rank, sharpness, lockOk, autoGains } from './ranker.js';
 import { computeField } from './metrics.js';
 import { findSpot, framingOf, pickScanFrames } from './spot.js';
@@ -19,6 +19,7 @@ const VIEW_ASPECT = 3 / 4;
 const DETECT_EVERY_MS = 100;
 const LEVEL_DEG = 3;
 const SCAN_MAX_MS = 8000, SCAN_EVERY_MS = 400;
+const AUTO_HOLD_MS = 700, AUTO_SOON_MS = 600, AUTO_TIMEOUT_MS = 8000, AUTO_BURST = 4;
 const FRAME_SCALE = { full: 1, threeQuarter: 1.35, half: 1 };
 const TONE_WARM = { warm: 10, natural: 0, cool: -10 };
 const DEBUG = new URLSearchParams(location.search).has('debug') ? Object.assign(document.createElement('div'), { className: 'debug' }) : null;
@@ -173,6 +174,13 @@ async function startDemo() {
     const k = 1 + 0.01 * Math.sin(f / 20), dx = 6 * Math.sin(f++ / 35);
     ctx.fillStyle = '#121216'; ctx.fillRect(0, 0, c.width, c.height);
     ctx.drawImage(img, dx - (k - 1) * 360, -(k - 1) * 480, 720 * k, 960 * k);
+    // Demo only: once the phone is handed over, a real person walks into the planned spot, so the whole flow can be tried.
+    const dp = S.demoPerson;
+    if (dp?.g && S.target) {
+      const tIn = Math.max(0, Math.min(1, (performance.now() - dp.t0 - 1200) / 4500)), ease = 1 - Math.pow(1 - tIn, 3);
+      const r = ghostRect(dp.g.joints, dp.g.img.width, dp.g.img.height, S.target, 720, 960);
+      if (r) ctx.drawImage(dp.g.img, r.x + (1 - ease) * 300 + dx, r.y + Math.sin(f / 9) * 2 * (1 - ease), r.w, r.h);
+    }
   };
   draw();
   S.demoTimer = setInterval(draw, 33);
@@ -325,6 +333,26 @@ const poseName = (p) => (p.pose === 'ref' ? t('refPose') : t(PACKS.find((q) => q
 const poseThumb = (p) => (p.pose === 'ref' ? $('refMini').src : S.poseLib[p.pose]?.photo || packThumb(PACKS.find((q) => q.id === p.pose)));
 const poseCue = (p) => (p.pose === 'ref' ? '' : t(PACKS.find((q) => q.id === p.pose).cue || ''));
 
+/** "See the photo before you take it": the analysed frame + the real person in the planned spot + the suggested tone. Mock-up only. */
+const looks = new Map();
+async function finishedLook(frameUrl, p, tone) {
+  const key = frameUrl.length + ':' + frameUrl.slice(-40) + p.pose + p.x + p.framing + tone + S.mirror + (S.ref?.sample.id || '');
+  if (looks.has(key)) return looks.get(key);
+  const W = 240, H = 320, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  const bg = await loadImg(frameUrl);
+  ctx.filter = tone === 'warm' ? 'sepia(.2) saturate(1.12) brightness(1.02)' : tone === 'cool' ? 'saturate(.96) hue-rotate(-6deg) brightness(1.03)' : 'none';
+  if (S.mirror) { ctx.translate(W, 0); ctx.scale(-1, 1); }
+  ctx.drawImage(bg, 0, 0, W, H);
+  if (S.mirror) ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const g = await ghostFor(p);
+  if (g) drawGhost(ctx, g, targetFor(p, viewX(p.x)), W, H, { alpha: 1 });
+  ctx.filter = 'none';
+  const u = c.toDataURL('image/jpeg', 0.85);
+  looks.set(key, u);
+  return u;
+}
+
 // ---------- real-person guide ----------
 /** Joints (view space) where the guide person should stand for plan p. */
 function targetFor(p, x = p.x) {
@@ -409,6 +437,7 @@ function renderPlans() {
         <small class="why">${esc(t('why'))}${esc(t(p.why))}</small></span>
     </button>`).join('');
   $('plans').querySelector('.main')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  r.plans.forEach((p, i) => finishedLook(f.full, p, r.tone).then((u) => { const im = $('plans').querySelector(`[data-plan="${i}"] img`); if (u && im && S.spot.res === r) im.src = u; }));
   $('usePlan').textContent = t('seePositions');
   requestAnimationFrame(fitVf);
   requestAnimationFrame(() => paintSceneGhost($('sceneGhost'), $('sceneImg'), p0));
@@ -490,13 +519,67 @@ function startHandoff(p) {
   $('ready').hidden = false;
   S.burstMode = false; renderTools();
   S.lum = [];
+  S.auto = { armed: false }; S.checks = null; renderAuto();
+  if (S.demo) ghostFor(p).then((g) => { if (S.handoff?.plan === p) S.demoPerson = { g, t0: performance.now() }; });
   ensureModel();
   setHint(undefined);
 }
 
+// ---------- must-keep checks + auto-shoot (the signature: hand it over, nothing you asked for gets cut) ----------
+const mid = (a, b) => (a && b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : a || b || null);
+function computeChecks(live) {
+  const h = S.handoff; if (!h) return null;
+  const out = [{ k: 'person', ok: !!live }];
+  if (!live) return out;
+  if (h.lock !== 'noface') out.push({ k: 'head', ok: live.nose ? live.nose.y > 0.04 : !!(live.leftShoulder && live.leftShoulder.y > 0.06) });
+  if (h.lock === 'full') { const f = [live.leftAnkle?.y, live.rightAnkle?.y].filter((v) => v != null); out.push({ k: 'feet', ok: f.length > 0 && Math.max(...f) < 0.96 }); }
+  const lr = mid(live.leftHip, live.rightHip) || mid(live.leftShoulder, live.rightShoulder), tr = mid(S.target.leftHip, S.target.rightHip) || mid(S.target.leftShoulder, S.target.rightShoulder);
+  if (lr && tr) out.push({ k: 'spot', ok: Math.abs(lr.x - tr.x) < 0.12 });
+  out.push({ k: 'pose', ok: S.guide.state === 'match' || (S.alignScore ?? 0) > 0.7 });
+  return out;
+}
+function renderChecks() {
+  const el = $('checks'), c = S.checks;
+  if (!S.handoff || !c) { el.hidden = true; return; }
+  el.hidden = false;
+  const all = c.length > 1 && c.every((x) => x.ok);
+  const html = c.map((x) => `<span class="ck ${x.ok ? 'ok' : ''}"><i></i>${esc(t('ck_' + x.k))}</span>`).join('') + (all ? `<b class="ck-all">${esc(t('allSet'))}</b>` : '');
+  if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; el.classList.toggle('all', all); }
+}
+function renderAuto() {
+  const a = S.auto || {};
+  $('autoBtn').classList.toggle('on', !!a.armed);
+  $('autoBar').hidden = !a.armed;
+  if (a.armed) $('autoText').textContent = t(a.state === 'soon' ? 'autoSoon' : 'autoArmed');
+  $('autoBar').classList.toggle('soon', a.state === 'soon');
+}
+function armAuto(on) {
+  S.auto = on ? { armed: true, t0: performance.now(), okSince: 0, state: 'wait', seen: 0 } : { armed: false };
+  db.log(on ? 'auto_on' : 'auto_off', { round: S.round });
+  ringProgress(0);
+  renderAuto();
+  if (!on) toast(t('autoOffToast'));
+}
+function ringProgress(x) { $('ring').style.strokeDashoffset = String(100 - 100 * x); }
+/** Called every detection tick during hand-off. Auto fires once, then hands control back to the person. */
+function stepAuto(now) {
+  const a = S.auto; if (!a?.armed || S.busy) return;
+  const all = S.checks && S.checks.length > 1 && S.checks.every((x) => x.ok);
+  if (S.checks?.[0]?.ok && !a.seen) a.seen = now;
+  if (now - (a.seen || a.t0) > AUTO_TIMEOUT_MS + (a.seen ? 0 : 4000) && a.state !== 'soon') { S.auto = { armed: false }; ringProgress(0); renderAuto(); toast(t('autoTimeout')); db.log('auto_timeout', { round: S.round }); return; }
+  if (!all) { if (a.state === 'soon') db.log('auto_abort', { round: S.round }); a.okSince = 0; a.state = 'wait'; ringProgress(0); renderAuto(); return; }
+  if (!a.okSince) a.okSince = now;
+  if (a.state === 'wait' && now - a.okSince >= AUTO_HOLD_MS) { a.state = 'soon'; a.soonAt = now; renderAuto(); }
+  if (a.state === 'soon') {
+    const x = (now - a.soonAt) / AUTO_SOON_MS; ringProgress(Math.min(1, x));
+    if (x >= 1) { S.auto = { armed: false }; renderAuto(); ringProgress(0); db.log('auto_fire', { round: S.round }); capture(AUTO_BURST); }
+  }
+}
+
 function handBack() {
   if (S.busy) return;
-  S.handoff = null; S.target = null; S.ghost = null;
+  S.handoff = null; S.target = null; S.ghost = null; S.demoPerson = null; S.auto = { armed: false }; S.checks = null;
+  renderChecks(); renderAuto();
   for (const id of ['refCard', 'handBackTop', 'explainBtn', 'ready', 'hoTools']) $(id).hidden = true;
   $('entry').hidden = false;
   setHint(undefined);
@@ -563,9 +646,11 @@ function loop() {
     // Real-person guide: fades with a green edge once the pose matches; otherwise pulses the arm or leg that differs.
     if (live && S.target) {
       const a = align(S.target, live);
+      S.alignScore = a.score;
       S.guide = a.score > 0.8 && !a.hint ? { state: 'match', limb: null } : { state: 'guide', limb: a.hint === 'matchPose' || a.score > 0.55 ? worstLimb(S.target, live) : null };
       if (S.guide.state === 'match' && !S.matchLogged) { S.matchLogged = true; db.log('pose_match', { round: S.round }); }
-    } else S.guide = { state: 'guide', limb: null };
+    } else { S.guide = { state: 'guide', limb: null }; S.alignScore = 0; }
+    if (S.model === 'ready') { S.checks = computeChecks(live); renderChecks(); stepAuto(now); }
     if (DEBUG) DEBUG.textContent = `hint ${hint ?? '-'} roll ${S.roll?.toFixed(1) ?? '-'} model ${S.model}`;
     drawOverlay();
   };
@@ -577,6 +662,8 @@ function drawOverlay() {
   const c = $('overlay'), ctx = c.getContext('2d');
   ctx.clearRect(0, 0, c.width, c.height);
   if (!S.handoff || !S.outline || !S.target) return;
+  const allOk = S.checks && S.checks.length > 1 && S.checks.every((x) => x.ok);
+  if (allOk) return; // everything ticked: get out of the way of the real person
   if (S.ghost) drawGhost(ctx, S.ghost, S.target, c.width, c.height, { ...S.guide, now: performance.now() });
   else drawSkeleton(ctx, S.target, c.width, c.height, { color: 'rgba(255,255,255,.75)', width: c.width * 0.028 });
 }
@@ -591,6 +678,7 @@ async function shutter() {
   unlockAudio();
   if (S.busy && S.burstMode) { S.stop = true; return; }  // second tap stops a burst
   if (S.scanning) return;
+  if (S.auto?.armed) { S.auto = { armed: false }; ringProgress(0); renderAuto(); db.log('auto_manual_override', { round: S.round }); }
   return capture(S.handoff && S.burstMode ? S.settings.burst : 1);
 }
 
@@ -722,9 +810,15 @@ async function fixPhoto(blob, bright = 0, warm = 0, maxW = 0) {
   const ctx = c.getContext('2d', { willReadFrequently: true });
   ctx.drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
   const img = ctx.getImageData(0, 0, c.width, c.height), d = img.data;
-  let r = 0, g = 0, b = 0, n = 0;
-  for (let i = 0; i < d.length; i += 64) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
-  const [kr, kg, kb] = autoGains(r / n, g / n, b / n);
+  // White balance from near-neutral pixels only (sand, walls, clothes), not the whole frame: sky and sea are blue on
+  // purpose, and a whole-frame grey-world turns beach sand pink.
+  let r = 0, g = 0, b = 0, n = 0, nr = 0, ng = 0, nb = 0, nn = 0;
+  for (let i = 0; i < d.length; i += 64) {
+    const R0 = d[i], G0 = d[i + 1], B0 = d[i + 2]; r += R0; g += G0; b += B0; n++;
+    const mx = Math.max(R0, G0, B0), mn = Math.min(R0, G0, B0);
+    if (mx > 60 && mx < 250 && mx - mn < mx * 0.18) { nr += R0; ng += G0; nb += B0; nn++; }
+  }
+  const [kr, kg, kb] = autoGains(r / n, g / n, b / n, nn > n * 0.04 ? [nr / nn, ng / nn, nb / nn] : null);
   const e = 1 + bright / 100, wr = 1 + warm / 200, wb = 1 - warm / 200;
   const R = kr * e * wr, G = kg * e, B = kb * e * wb;
   for (let i = 0; i < d.length; i += 4) { d[i] = Math.min(255, d[i] * R); d[i + 1] = Math.min(255, d[i + 1] * G); d[i + 2] = Math.min(255, d[i + 2] * B); }
@@ -928,6 +1022,8 @@ function bind() {
   $('handBackTop').onclick = handBack;
   $('explainBtn').onclick = () => { db.log('explain', { round: S.round }); toast('+1'); };
   $('outlineBtn').onclick = () => { S.outline = !S.outline; renderTools(); drawOverlay(); db.log('outline', { on: S.outline }); };
+  $('autoBtn').onclick = () => armAuto(!S.auto?.armed);
+  $('autoCancel').onclick = () => armAuto(false);
   $('burstBtn').onclick = () => { S.burstMode = !S.burstMode; renderTools(); toast(t(S.burstMode ? 'burstOnToast' : 'burstOffToast')); };
   $('shutter').onclick = shutter;
   $('flipBtn').onclick = async () => {
