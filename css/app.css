@@ -417,3 +417,26 @@ body.panel-open .coach{display:none}
 .xbtn{min-width:40px;min-height:40px}
 .tert .link,#allToggle{min-height:40px}
 .adjust input[type=range]{height:32px}
+/* v0.9.3: invite the friend who just shot it */
+.invite{display:flex;gap:12px;align-items:center;max-width:480px;margin:14px auto 0;padding:10px 12px;border:1px solid var(--line);border-radius:16px;background:rgba(255,255,255,.04)}
+.invite img{width:84px;height:84px;border-radius:8px;background:#fff;image-rendering:pixelated;flex:none}
+.invite p{margin:0;display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--muted)}
+.invite b{color:var(--ink);font-size:14.5px}
+#review.picking .invite{visibility:hidden}
+/* v0.9.3: first visit — one screen of why, before the browser asks for the camera */
+.welcome{position:absolute;inset:0;z-index:7;display:flex;flex-direction:column;justify-content:flex-end;padding:24px 22px calc(28px + env(safe-area-inset-bottom));
+  background:linear-gradient(180deg,rgba(0,0,0,.05) 0%,rgba(0,0,0,.35) 40%,#000 78%),url(../demo/demo.jpg) center 30%/cover}
+.welcome .wk{margin:0 0 6px;color:var(--accent);font-size:13px;font-weight:650;letter-spacing:.02em}
+.welcome h2{margin:0 0 10px;font-size:28px;line-height:1.2;font-weight:750;letter-spacing:-.01em;max-width:520px}
+.welcome .ws{margin:0 0 20px;color:rgba(255,255,255,.78);font-size:15px;line-height:1.5;max-width:520px}
+.welcome .primary{width:100%;max-width:520px;min-height:52px;font-size:17px}
+.welcome .link{margin:6px 0 0;min-height:44px;max-width:520px;color:#fff;font-weight:600}
+.welcome .wf{margin:8px 0 0;color:var(--muted);font-size:12px;max-width:520px}
+.welcome h2{text-wrap:balance}
+.wel-art{position:absolute;left:0;right:0;top:0;height:62%;pointer-events:none}
+.wel-art img{position:absolute;left:54%;bottom:6%;height:64%;transform:translateX(-50%);filter:drop-shadow(0 8px 14px rgba(0,0,0,.35));animation:welIn .9s var(--ease) both .2s}
+.wel-ticks{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);display:flex;gap:6px;padding:6px;border-radius:999px;background:rgba(20,90,45,.55);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid var(--line);animation:welIn .6s var(--ease) both 1s}
+@keyframes welIn{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
+.wel-art{height:57%}
+.wel-art img{bottom:0;height:48%;left:58%}
+.welcome h2{font-size:26px}

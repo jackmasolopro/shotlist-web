@@ -120,6 +120,27 @@ function toGray(c) {
   return g;
 }
 
+// ---------- first visit: say what it does before the browser asks for the camera ----------
+async function firstVisit() {
+  try { if (localStorage.getItem('seen1')) return false; } catch { return false; }
+  try { if ((await navigator.permissions?.query({ name: 'camera' }))?.state === 'granted') return false; } catch {}
+  return true;
+}
+function showWelcome() {
+  $('welcome').hidden = false; $('entry').hidden = true; $('coach').hidden = true;
+  db.log('welcome_shown');
+  const go = async (demo) => {
+    try { localStorage.setItem('seen1', '1'); } catch {}
+    $('welcome').hidden = true; $('entry').hidden = false;
+    try { $('coach').hidden = !!localStorage.getItem('coach1'); } catch {}
+    db.log('welcome_go', { demo });
+    if (demo) S.demo = true;
+    await startStream();
+  };
+  $('welCam').onclick = () => go(false);
+  $('welDemo').onclick = () => go(true);
+}
+
 // ---------- camera ----------
 async function startStream() {
   if (S.stream) return true;
@@ -951,6 +972,7 @@ async function openReview(burstId, fresh = false) {
   const nLooks = S.looks?.includes(burstId) ? S.looks.length : 0;
   $('shareSet').hidden = ho || nLooks < 2; $('shareSet').textContent = t('shareSet', { n: nLooks });
   if (ho) S.lastHoBurst = burstId;
+  $('invite').hidden = !ho; if (ho) showInvite();
   showSheet('review');
   await showPhoto(first);
 }
@@ -1000,6 +1022,19 @@ async function share() {
     catch (e) { if (e.name === 'AbortError') return; downloadFiles(files); toast(t('shareFallback')); }
   } else downloadFiles(files);
   db.log('shared', { round: S.round, burst: r.b.id, idx: i, method });
+}
+
+// The friend who just took the photos has seen the whole thing work: the best moment to offer it to them.
+// A QR they can scan with their own phone. Nothing is added to the photos.
+async function showInvite() {
+  if (!$('inviteQr').src) {
+    try {
+      const { default: qrcode } = await import('../vendor/qrcode-1.4.4/qrcode.mjs');
+      const q = qrcode(0, 'M'); q.addData(location.origin + location.pathname); q.make();
+      $('inviteQr').src = q.createDataURL(4, 2);
+    } catch { $('invite').hidden = true; return; }
+  }
+  db.log('invite_shown', { round: S.round });
 }
 
 /** One tap: the chosen photo of every look shot here, in order, as one carousel post. */
@@ -1240,7 +1275,7 @@ async function init() {
   updateGalleryThumb();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   startRound();
-  await startStream();
+  if (await firstVisit()) showWelcome(); else await startStream();
   loop();
   setTimeout(() => ensureModel(), 300);
 }

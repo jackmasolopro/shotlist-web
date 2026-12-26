@@ -38,6 +38,15 @@
   <div id="scanBar" class="scan-bar" hidden><span id="scanText"></span><button id="scanStop" data-i="stop"></button></div>
   <div id="flash" class="flash"></div>
   <div id="camMsg" class="cam-msg" hidden></div>
+  <div id="welcome" class="welcome" hidden>
+    <div class="wel-art" aria-hidden="true"><img src="poses/standing-full.webp" alt=""><div class="wel-ticks"><span class="ck ok"><i></i><span data-i="ck_head"></span></span><span class="ck ok"><i></i><span data-i="ck_feet"></span></span><span class="ck ok"><i></i><span data-i="ck_spot"></span></span></div></div>
+    <p class="wk" data-i="welKicker"></p>
+    <h2 data-i="welTitle"></h2>
+    <p class="ws" data-i="welSub"></p>
+    <button id="welCam" class="primary" data-i="welCam"></button>
+    <button id="welDemo" class="link" data-i="welDemo"></button>
+    <p class="wf" data-i="welPrivate"></p>
+  </div>
   <div class="cam-bottom">
     <div id="coach" class="coach" hidden><span data-i="coach"></span></div>
     <div id="entry" class="modes" role="tablist">
@@ -154,6 +163,7 @@
     <button id="retakeBtn" class="secondary" data-i="retake"></button>
   </div>
   <p id="hoNote" class="fine center" data-i="hoNote" hidden></p>
+  <div id="invite" class="invite" hidden><img id="inviteQr" alt="" width="84" height="84"><p><b data-i="inviteT"></b><span data-i="inviteS"></span></p></div>
   <div class="tert next-row">
     <button id="nextLook" class="link" data-i="nextLook" hidden></button>
     <button id="shareSet" class="link" hidden></button>
@@ -199,7 +209,7 @@
   <p id="storage" class="muted"></p>
   <h2 data-i="limits"></h2>
   <p class="muted" data-i="limitsBody"></p>
-  <p class="muted small">Shotlist web prototype · v0.9.2 (must-keep checks + auto-shoot + looks + exact frame)</p>
+  <p class="muted small">Shotlist web prototype · v0.9.3 (must-keep checks + auto-shoot + looks + exact frame)</p>
 </section>
 
 

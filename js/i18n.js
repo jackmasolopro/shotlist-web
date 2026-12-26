@@ -1,5 +1,7 @@
 // English is the default; Simplified Chinese when the browser prefers zh. Overridable in Settings.
 const en = {
+  welKicker: 'For when a friend takes your photo', welTitle: 'Hand them your phone. Nothing you wanted gets cut.', welSub: 'It reads the place, shows where to stand and how to pose, then guides your friend with live ticks for head, shoes, spot and pose, and shoots when it all lines up.', welCam: 'Turn on the camera', welDemo: 'See a demo first', welPrivate: 'Photos stay on this phone. Faces and bodies are never retouched.',
+  inviteT: 'Want photos like this of you?', inviteS: 'Scan with your own phone. Nothing to install.',
   photoN: 'Photo {n}', refCardLbl: 'Example photo for this pose',
   ck_frame: 'Frame', fd_left: 'phone left', fd_right: 'phone right', fd_up: 'tilt up', fd_down: 'tilt down', frameGaveUp: 'Can\'t match the frame here, so just go by the spot',
   darkTitle: 'Too dark here', lightBacklit: 'Backlit: faces will come out dark. If you can, turn so the sun is behind the photographer.', holderBacklit: 'It is backlit: keep the sky small so their face stays bright.',
@@ -172,6 +174,8 @@ const en = {
 };
 
 const zh = {
+  welKicker: '让朋友帮你拍照时用', welTitle: '手机交给朋友，你要的一个不丢', welSub: '先看现场给你站位和姿势，再在朋友的屏幕上实时勾选头、鞋、站位、姿势，都对上就自动拍。', welCam: '打开相机', welDemo: '先看演示', welPrivate: '照片只存在这台手机，不改脸、不改身材。',
+  inviteT: '你也想被这样拍？', inviteS: '用你自己的手机扫一下，不用装 App。',
   photoN: '第 {n} 张', refCardLbl: '这个姿势的示范照',
   ck_frame: '机位', fd_left: '手机往左', fd_right: '手机往右', fd_up: '往上一点', fd_down: '往下一点', frameGaveUp: '这里对不上原画面，先按站位拍',
   darkTitle: '这里太暗了', lightBacklit: '逆光：脸会偏暗。能换方向的话，让太阳在拍照的人身后。', holderBacklit: '逆光，尽量少拍天空，脸会更亮。',

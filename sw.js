@@ -1,5 +1,5 @@
 // Offline cache. Same-origin files only; the app makes no other network requests.
-const V = 'shotlist-v20';
+const V = 'shotlist-v21';
 const VB = 'shotlist-models-1'; // models and runtime are large and versioned by path: keep them across app releases
 const SHELL = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icons/icon.svg',
   'js/app.js', 'js/i18n.js', 'js/packs.js', 'js/posemath.js', 'js/ranker.js', 'js/metrics.js', 'js/store.js', 'js/pose.js', 'js/spot.js', 'js/ghost.js', 'poses/poses.json'];
