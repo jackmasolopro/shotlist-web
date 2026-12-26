@@ -1,5 +1,6 @@
 // English is the default; Simplified Chinese when the browser prefers zh. Overridable in Settings.
 const en = {
+  ck_frame: 'Frame', fd_left: 'phone left', fd_right: 'phone right', fd_up: 'tilt up', fd_down: 'tilt down', frameGaveUp: 'Can\'t match the frame here, so just go by the spot',
   darkTitle: 'Too dark here', lightBacklit: 'Backlit: faces will come out dark. If you can, turn so the sun is behind the photographer.', holderBacklit: 'It is backlit: keep the sky small so their face stays bright.',
   aiNeedsCam: 'Turn on the camera first', aiDemoInstead: 'No camera here, so here it is on a demo scene',
   shareSet: 'Share all {n} looks as one post',
@@ -170,6 +171,7 @@ const en = {
 };
 
 const zh = {
+  ck_frame: '机位', fd_left: '手机往左', fd_right: '手机往右', fd_up: '往上一点', fd_down: '往下一点', frameGaveUp: '这里对不上原画面，先按站位拍',
   darkTitle: '这里太暗了', lightBacklit: '逆光：脸会偏暗。能换方向的话，让太阳在拍照的人身后。', holderBacklit: '逆光，尽量少拍天空，脸会更亮。',
   aiNeedsCam: '先打开相机', aiDemoInstead: '这里没有相机画面，先用演示场景给你看',
   shareSet: '{n} 套一起发（一条多图）',

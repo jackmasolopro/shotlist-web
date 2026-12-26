@@ -178,7 +178,8 @@ async function startDemo() {
   const ctx = c.getContext('2d');
   let f = 0;
   const draw = () => { // a slow, slight sway so it behaves like a live feed
-    const k = 1 + 0.01 * Math.sin(f / 20), dx = 6 * Math.sin(f++ / 35);
+    const sc = S.handoff?.scene, off = sc ? 70 * Math.max(0, 1 - Math.max(0, performance.now() - sc.t0 - 1500) / 3500) : 0;
+    const k = 1 + 0.01 * Math.sin(f / 20), dx = 6 * Math.sin(f++ / 35) - off;
     ctx.fillStyle = '#121216'; ctx.fillRect(0, 0, c.width, c.height);
     ctx.drawImage(img, dx - (k - 1) * 360, -(k - 1) * 480, 720 * k, 960 * k);
     // Demo only: once the phone is handed over, a real person walks into the planned spot, so the whole flow can be tried.
@@ -550,6 +551,11 @@ function setRef(sample) {
 // ---------- hand-off ----------
 function startHandoff(p) {
   S.handoff = { plan: p, lock: S.spot.lock || (p.framing === 'full' ? 'full' : null), tone: (!S.prefSkip && S.prefs?.tone) || S.spot.res.tone };
+  // Must keep the background = shoot this exact frame: the friend only has to bring the phone back to where the subject framed it.
+  const sf = S.spot.frames[S.spot.cur];
+  S.frameFit = null;
+  if (S.handoff.lock === 'background' && sf?.gray) { S.handoff.scene = { gray: sf.gray, w: sf.w, h: sf.h, t0: performance.now() }; $('onion').src = sf.full; }
+  $('onion').hidden = !S.handoff.scene;
   db.log('handoff', { round: S.round, lock: S.handoff.lock });
   showSheet(null);
   S.target = targetFor(p); S.matchLogged = false;
@@ -579,6 +585,7 @@ function computeChecks(live) {
   const lr = mid(live.leftHip, live.rightHip) || mid(live.leftShoulder, live.rightShoulder), tr = mid(S.target.leftHip, S.target.rightHip) || mid(S.target.leftShoulder, S.target.rightShoulder);
   if (lr && tr) out.push({ k: 'spot', ok: Math.abs(lr.x - tr.x) < 0.12 });
   out.push({ k: 'pose', ok: S.guide.state === 'match' || (S.alignScore ?? 0) > 0.7 });
+  if (h.scene && !h.scene.gaveUp && S.frameFit) out.unshift({ k: 'frame', ok: S.frameFit.ok, hint: S.frameFit.dir });
   return out;
 }
 function renderChecks() {
@@ -586,7 +593,7 @@ function renderChecks() {
   if (!S.handoff || !c) { el.hidden = true; return; }
   el.hidden = false;
   const all = c.length > 1 && c.every((x) => x.ok);
-  const html = c.map((x) => `<span class="ck ${x.ok ? 'ok' : ''}"><i></i>${esc(t('ck_' + x.k))}</span>`).join('') + (all ? `<b class="ck-all">${esc(t('allSet'))}</b>` : '');
+  const html = c.map((x) => `<span class="ck ${x.ok ? 'ok' : ''}"><i></i>${esc(t('ck_' + x.k))}${!x.ok && x.hint ? ` · ${esc(t('fd_' + x.hint))}` : ''}</span>`).join('') + (all ? `<b class="ck-all">${esc(t('allSet'))}</b>` : '');
   if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; el.classList.toggle('all', all); }
 }
 function renderAuto() {
@@ -621,6 +628,7 @@ function stepAuto(now) {
 
 function handBack() {
   if (S.busy) return;
+  $('onion').hidden = true; S.frameFit = null;
   S.handoff = null; S.target = null; S.ghost = null; S.demoPerson = null; S.auto = { armed: false }; S.checks = null;
   renderChecks(); renderAuto();
   for (const id of ['refCard', 'handBackTop', 'explainBtn', 'ready', 'hoTools']) $(id).hidden = true;
@@ -670,6 +678,23 @@ function askMotion() {
   if (P) P().then((r) => r === 'granted' && on()).catch(() => {}); else on();
 }
 
+const FRAME_OK = 0.035, FRAME_GIVEUP_MS = 9000;
+function frameFitStep(now) {
+  const sc = S.handoff.scene; if (sc.gaveUp) return;
+  const g = toGray(cropFrame($('video'), S.fitC ??= document.createElement('canvas'), 60));
+  if (g.length !== sc.gray.length) return;
+  const m = S.spotLib.frameShift(sc.gray, g, sc.w, sc.h, 8);
+  const nx = m.dx / sc.w, ny = m.dy / sc.h, ok = Math.abs(nx) < FRAME_OK && Math.abs(ny) < FRAME_OK;
+  // live = scene shifted by (dx, dy): content moved right means the phone points too far left, so move it right.
+  let dir = null;
+  if (!ok) dir = Math.abs(nx) >= Math.abs(ny) ? ((nx > 0) !== S.mirror ? 'right' : 'left') : ny > 0 ? 'down' : 'up';
+  S.frameFit = { ok, dir, err: m.err };
+  if (ok) sc.okOnce = true;
+  $('onion').classList.toggle('fit', ok);
+  // Can't line up (crowd, no room, wrong place): drop the frame check rather than block the shot.
+  if (!sc.okOnce && now - sc.t0 > FRAME_GIVEUP_MS) { sc.gaveUp = true; $('onion').hidden = true; toast(t('frameGaveUp')); db.log('frame_gave_up', { round: S.round }); }
+}
+
 function loop() {
   const tick = (now) => {
     S.raf = requestAnimationFrame(tick);
@@ -694,6 +719,7 @@ function loop() {
       S.guide = a.score > 0.8 && !a.hint ? { state: 'match', limb: null } : { state: 'guide', limb: a.hint === 'matchPose' || a.score > 0.55 ? worstLimb(S.target, live) : null };
       if (S.guide.state === 'match' && !S.matchLogged) { S.matchLogged = true; db.log('pose_match', { round: S.round }); }
     } else { S.guide = { state: 'guide', limb: null }; S.alignScore = 0; }
+    if (S.handoff.scene) frameFitStep(now);
     if (S.model === 'ready') { S.checks = computeChecks(live); renderChecks(); stepAuto(now); }
     if (DEBUG) DEBUG.textContent = `hint ${hint ?? '-'} roll ${S.roll?.toFixed(1) ?? '-'} model ${S.model}`;
     drawOverlay();

@@ -398,3 +398,7 @@ body.panel-open .coach{display:none}
 #review.picking .hero::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.14) 50%,transparent 70%);background-size:220% 100%;animation:pickShimmer 1.2s linear infinite;pointer-events:none;border-radius:inherit}
 @keyframes pickShimmer{from{background-position:120% 0}to{background-position:-120% 0}}
 #review.picking .hero>span,#review.picking .fix-row,#review.picking #momentsLabel,#review.picking #moments,#review.picking #allToggle,#review.picking #allStrip,#review.picking .adjust-wrap,#review.picking .main-actions,#review.picking #hoNote,#review.picking .tert,#review.picking #rememberBox,#review.picking>p.muted{visibility:hidden}
+/* v0.8.9: "shoot this exact frame" — a faint copy of the scene the subject framed, gone once the phone is back in place */
+.onion{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.38;pointer-events:none;transition:opacity .5s}
+.onion.fit{opacity:0}
+.vf.mirror .onion{transform:scaleX(-1)}

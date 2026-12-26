@@ -103,3 +103,29 @@ export function pickScanFrames(frames, max = 4) {
   }
   return out.sort((a, b) => a - b);
 }
+
+/**
+ * "Shoot this exact frame": how far the live view has drifted from the scene the subject framed.
+ * a = scene gray, b = live gray (same size). Finds the shift (dx, dy) in pixels with live(x, y) ~ scene(x - dx, y - dy),
+ * on mean-removed values so a small exposure change doesn't matter. err = mean abs difference at that shift.
+ */
+export function frameShift(a, b, w, h, R = 8) {
+  let ma = 0, mb = 0;
+  for (let i = 0; i < a.length; i++) { ma += a[i]; mb += b[i]; }
+  ma /= a.length; mb /= b.length;
+  let best = { dx: 0, dy: 0, err: Infinity };
+  for (let dy = -R; dy <= R; dy++) {
+    for (let dx = -R; dx <= R; dx++) {
+      let sum = 0, n = 0;
+      for (let y = Math.max(0, dy); y < Math.min(h, h + dy); y += 1) {
+        const ya = y - dy;
+        for (let x = Math.max(0, dx); x < Math.min(w, w + dx); x += 1) {
+          sum += Math.abs((b[y * w + x] - mb) - (a[ya * w + x - dx] - ma)); n++;
+        }
+      }
+      const err = n ? sum / n : Infinity;
+      if (err < best.err) best = { dx, dy, err };
+    }
+  }
+  return best;
+}
