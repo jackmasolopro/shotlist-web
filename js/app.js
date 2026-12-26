@@ -279,7 +279,14 @@ function scanFrame() {
 
 // ---------- AI help me shoot ----------
 async function aiShoot() {
-  if (!S.stream || S.busy) return;
+  if (S.busy) return;
+  if (!S.stream) {
+    // No camera (laptop, blocked permission): show what it does on the demo scene instead of doing nothing.
+    if (!HTMLCanvasElement.prototype.captureStream) { toast(t('aiNeedsCam')); return; }
+    S.demo = true; toast(t('aiDemoInstead'));
+    if (!(await startStream())) return;
+    await sleep(400);
+  }
   unlockAudio(); askMotion();
   flash();
   S.spot = { ...S.spot, frames: [scanFrame()], cur: 0, shift: 0, sel: 0 };
@@ -452,8 +459,8 @@ function renderPlans() {
   $('prefLine').hidden = !usingPref;
   if (usingPref) $('prefTxt').textContent = t('prefUsing', { what: t('lk_' + sp.lock) });
   if (r.low) {
-    $('pins').innerHTML = ''; $('toneTag').hidden = true; $('toneLine').textContent = '';
-    $('plans').innerHTML = `<div class="plan main"><div><b>${esc(t('justShoot'))}</b><small>${esc(t(r.reason === 'dark' ? 'lowDark' : 'lowUnsure'))}</small></div></div>`;
+    $('pins').innerHTML = ''; $('toneTag').hidden = true; $('toneLine').textContent = ''; $('lightNote').hidden = true;
+    $('plans').innerHTML = `<div class="plan main"><div><b>${esc(t(r.reason === 'dark' ? 'darkTitle' : 'justShoot'))}</b><small>${esc(t(r.reason === 'dark' ? 'lowDark' : 'lowUnsure'))}</small></div></div>`;
     $('usePlan').textContent = t('backToCamera');
     return;
   }
@@ -462,6 +469,7 @@ function renderPlans() {
   // Tone is a mock-up on the scene photo, kept apart from the real viewfinder.
   $('sceneImg').style.filter = r.tone === 'warm' ? 'sepia(.18) saturate(1.1)' : r.tone === 'cool' ? 'hue-rotate(-8deg) saturate(.95) brightness(1.02)' : 'none';
   $('toneTag').hidden = false; $('toneTag').textContent = t('mockTag');
+  $('lightNote').hidden = !r.backlit;
   $('toneLine').innerHTML = `<i class="sw ${r.tone}"></i>${esc(t('toneLine', { tone: t('tone_' + r.tone) }))}`;
   $('plans').innerHTML = r.plans.map((p, i) => `
     <button class="plan ${i === sp.sel ? 'main' : ''}" data-plan="${i}" aria-pressed="${i === sp.sel}">
@@ -487,7 +495,7 @@ function usePlan() {
   $('pins').innerHTML = pinsHTML(p, sp.sel, true);
   const lockTxt = sp.lock ? ' ' + t('keepLine', { what: t('lk_' + sp.lock) }) : '';
   $('briefSubject').textContent = `${t('subjectLine', { where: whereText(p), pose: poseName(p) })}${lockTxt}`;
-  $('briefHolder').textContent = `${t('ht_' + p.height)} ${t('ds_' + p.distance)}`;
+  $('briefHolder').textContent = `${t('ht_' + p.height)} ${t('ds_' + p.distance)}${S.spot.res?.backlit ? ' ' + t('holderBacklit') : ''}`;
   $('briefPose').src = poseThumb(p);
   $('briefCue').textContent = poseCue(p);
   $('briefCredit').textContent = p.pose !== 'ref' && S.poseLib[p.pose]?.credit ? t('photoBy', { c: S.poseLib[p.pose].credit }) : '';

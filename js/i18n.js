@@ -1,5 +1,7 @@
 // English is the default; Simplified Chinese when the browser prefers zh. Overridable in Settings.
 const en = {
+  darkTitle: 'Too dark here', lightBacklit: 'Backlit: faces will come out dark. If you can, turn so the sun is behind the photographer.', holderBacklit: 'It is backlit: keep the sky small so their face stays bright.',
+  aiNeedsCam: 'Turn on the camera first', aiDemoInstead: 'No camera here, so here it is on a demo scene',
   shareSet: 'Share all {n} looks as one post',
   nextLook: 'Shoot the next look here →',
   lm_left: 'Left of {obj}', lm_right: 'Right of {obj}', lm_front: 'In front of {obj}',
@@ -20,7 +22,7 @@ const en = {
   findSpot: 'Find my spot', sample: 'Sample',
   lockFull: 'Full body + shoes', lockHalf: 'Half body', another: 'Show another',
   mainPlan: 'Best pick', usePlan: 'Use plan {n} — hand the phone over', backToCamera: 'Back to camera',
-  justShoot: 'Just shoot — this spot is fine.', lowDark: 'Too dark to plan. Move towards a window or a light.', lowUnsure: 'Nothing here clearly beats a straight shot.',
+  justShoot: 'Just shoot — this spot is fine.', lowDark: 'Move towards a window or a light and try again.', lowUnsure: 'Nothing here clearly beats a straight shot.',
   at_left: 'Left side', at_centre: 'Centre', at_right: 'Right side',
   fr_full: 'Full body', fr_threeQuarter: 'Knees up', fr_half: 'Half body',
   ht_waist: 'Shoot from waist height.', ht_chest: 'Shoot from chest height.', ht_crouch: 'Crouch low and shoot slightly up.',
@@ -168,6 +170,8 @@ const en = {
 };
 
 const zh = {
+  darkTitle: '这里太暗了', lightBacklit: '逆光：脸会偏暗。能换方向的话，让太阳在拍照的人身后。', holderBacklit: '逆光，尽量少拍天空，脸会更亮。',
+  aiNeedsCam: '先打开相机', aiDemoInstead: '这里没有相机画面，先用演示场景给你看',
   shareSet: '{n} 套一起发（一条多图）',
   nextLook: '在这里再拍下一套 →',
   lm_left: '{obj}左边', lm_right: '{obj}右边', lm_front: '{obj}前面',
@@ -188,7 +192,7 @@ const zh = {
   findSpot: '帮我找机位', sample: '样片',
   lockFull: '全身+鞋', lockHalf: '半身', another: '换一个',
   mainPlan: '首推', usePlan: '用方案 {n}，交给朋友', backToCamera: '回到相机',
-  justShoot: '直接拍就好，这里没问题。', lowDark: '太暗了，没法给方案。往窗边或灯光处挪一挪。', lowUnsure: '这里没有明显比直接拍更好的方案。',
+  justShoot: '直接拍就好，这里没问题。', lowDark: '往窗边或灯光处挪一挪再试。', lowUnsure: '这里没有明显比直接拍更好的方案。',
   at_left: '画面左侧', at_centre: '画面中间', at_right: '画面右侧',
   fr_full: '全身', fr_threeQuarter: '七分身', fr_half: '半身',
   ht_waist: '手机放在腰部高度拍。', ht_chest: '手机放在胸口高度拍。', ht_crouch: '蹲低一点，略微仰拍。',

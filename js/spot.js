@@ -26,6 +26,9 @@ export function findSpot(gray, w, h, { lock = null, shift = 0, rgb = null } = {}
   const all = stats(gray, w, h, 0, w, 0, h);
   if (all.mean < 40) return { low: true, reason: 'dark' };
   const sky = stats(gray, w, h, 0, w, 0, Math.round(h * 0.25)).mean;
+  // Backlit: a blown-out top over a much darker middle, where the person's face will be.
+  const mid = stats(gray, w, h, Math.round(w * 0.2), Math.round(w * 0.8), Math.round(h * 0.35), Math.round(h * 0.8)).mean;
+  const backlit = sky > 195 && sky - mid > 75;
   const cols = COLS.map((c) => {
     const x0 = Math.round((c.x - 0.17) * w), x1 = Math.round((c.x + 0.17) * w);
     const body = stats(gray, w, h, x0, x1, Math.round(h * 0.2), Math.round(h * 0.95));
@@ -58,12 +61,13 @@ export function findSpot(gray, w, h, { lock = null, shift = 0, rgb = null } = {}
   const rot = picked.slice(shift % picked.length).concat(picked.slice(0, shift % picked.length)).slice(0, 3);
   const confidence = Math.max(0, Math.min(1, rot[0].score));
   if (confidence < 0.35) return { low: true, reason: 'unsure' };
-  return { plans: rot.map((c) => plan(c, sky, all.mean, lock)), confidence, tone: toneFor(rgb) };
+  return { plans: rot.map((c) => plan(c, sky, all.mean, lock, backlit)), confidence, tone: toneFor(rgb), backlit };
 }
 
-function plan(cand, sky, mean, lock) {
+function plan(cand, sky, mean, lock, backlit = false) {
   const c = cand.col, f = cand.framing;
-  const height = f === 'full' ? (sky > mean + 25 ? 'crouch' : 'waist') : 'chest';
+  // Crouching puts more sky behind them; against a bright sky that turns the face into a silhouette.
+  const height = f === 'full' ? (sky > mean + 25 && !backlit ? 'crouch' : 'waist') : 'chest';
   const pose = f === 'half' ? (c.side === 'left' ? 'cafe-seated' : 'half-hair') : f === 'threeQuarter' ? (c.side === 'centre' ? 'standing-full' : 'wall-lean') : c.side === 'centre' ? 'standing-full' : 'walk-lookback';
   const poseId = lock === 'lookback' || lock === 'noface' ? 'walk-lookback' : pose;
   const why = c.light > 0.75 ? 'whyLight' : c.clutter < 12 ? 'whyClean' : f === 'half' ? 'whyBusy' : 'whySpace';
