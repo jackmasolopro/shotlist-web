@@ -1,5 +1,5 @@
 // Offline cache. Same-origin files only; the app makes no other network requests.
-const V = 'shotlist-v10';
+const V = 'shotlist-v11';
 const SHELL = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icons/icon.svg',
   'js/app.js', 'js/i18n.js', 'js/packs.js', 'js/posemath.js', 'js/ranker.js', 'js/metrics.js', 'js/store.js', 'js/pose.js', 'js/spot.js', 'js/ghost.js', 'poses/poses.json'];
 

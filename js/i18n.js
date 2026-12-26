@@ -1,5 +1,6 @@
 // English is the default; Simplified Chinese when the browser prefers zh. Overridable in Settings.
 const en = {
+  notQuite: 'Not quite?', bigger: 'Make me bigger', biggerUndo: 'Undo · original framing', otherMoment: 'Another moment',
   retake: 'Shoot again', hoNote: 'Keeping and sharing are for the phone’s owner. Nothing leaves this phone.', fromFriend: 'Your friend’s shots — keep your favourite',
   autoShoot: 'Auto-shoot when all ticked', autoArmed: 'Auto on · shoots when all are ticked', autoSoon: 'Shooting…', autoTimeout: 'Didn’t auto-shoot. Just press the shutter.', autoOffToast: 'Auto-shoot off.',
   ck_person: 'In frame', ck_head: 'Head', ck_feet: 'Shoes', ck_spot: 'Spot', ck_pose: 'Pose', allSet: 'All set — shoot now',
@@ -162,6 +163,7 @@ const en = {
 };
 
 const zh = {
+  notQuite: '不太满意？', bigger: '人再大点', biggerUndo: '还原原图构图', otherMoment: '换个瞬间',
   retake: '再拍一次', hoNote: '留下和分享由手机主人决定，照片不会离开这台手机。', fromFriend: '朋友拍好了，挑你喜欢的',
   autoShoot: '全部打勾就自动拍', autoArmed: '已开自动：全部打勾就拍', autoSoon: '即将拍摄…', autoTimeout: '没自动拍，直接按快门就行。', autoOffToast: '已关自动拍。',
   ck_person: '入画', ck_head: '头', ck_feet: '鞋', ck_spot: '站位', ck_pose: '姿势', allSet: '都对了，可以拍',

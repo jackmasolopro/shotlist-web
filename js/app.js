@@ -694,10 +694,10 @@ async function capture(n) {
   S.busy = true; S.stop = false;
   const v = $('video');
   db.log('shot', { round: S.round, n, handoff: !!S.handoff });
-  const b = { id: db.uid(), round: S.round, lock: S.handoff?.lock ?? null, tone: S.handoff?.tone ?? 'natural', handoff: !!S.handoff, createdAt: Date.now(), expected: n, status: 'capturing', picks: [] };
+  const b = { id: db.uid(), round: S.round, cx: S.handoff?.plan ? viewX(S.handoff.plan.x) : 0.5, lock: S.handoff?.lock ?? null, tone: S.handoff?.tone ?? 'natural', handoff: !!S.handoff, createdAt: Date.now(), expected: n, status: 'capturing', picks: [] };
   await db.put('bursts', b);
   const frames = [];
-  if (n > 1) { beep(880, 0.12); $('shutter').classList.add('stop'); }  // start signal for the subject
+  if (n > 1) { beep(880, 0.12); torchBlink(1); $('shutter').classList.add('stop'); $('vf').classList.add('bursting'); }  // start signal for the subject
   else click();
   for (let i = 0; i < n && !S.stop; i++) {
     if (i) await sleep(220);
@@ -708,7 +708,7 @@ async function capture(n) {
     const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.92));
     if (blob) await db.put('photos', { id: `${b.id}:${i}`, burstId: b.id, idx: i, blob, w: c.width, h: c.height });
   }
-  if (n > 1) { beep(1320, 0.1); setTimeout(() => beep(1320, 0.1), 160); $('shutter').classList.remove('stop'); } // end signal
+  if (n > 1) { beep(1320, 0.1); setTimeout(() => beep(1320, 0.1), 160); torchBlink(2); $('shutter').classList.remove('stop'); $('vf').classList.remove('bursting'); } // end signal
   b.expected = frames.length;
   const saved = await db.countPhotos(b.id);
   db.log('burst_saved', { burst: b.id, expected: frames.length, saved, stopped: S.stop });
@@ -765,6 +765,17 @@ function click() {
   } catch {}
 }
 
+/** Signal for the person in the photo (they can't see the screen): the phone's torch blinks where the browser allows it. */
+async function torchBlink(times) {
+  const tr = S.stream?.getVideoTracks?.()[0];
+  if (!tr || S.demo || !tr.getCapabilities?.().torch) return;
+  try {
+    for (let i = 0; i < times; i++) {
+      await tr.applyConstraints({ advanced: [{ torch: true }] }); await sleep(140);
+      await tr.applyConstraints({ advanced: [{ torch: false }] }); if (i < times - 1) await sleep(140);
+    }
+  } catch {}
+}
 function beep(freq, dur) {
   const a = S.audio; if (!a || !S.settings.sound) return;
   try {
@@ -809,13 +820,20 @@ async function openGallery() {
 
 // ---------- review ----------
 /** Global brightness and colour only (plus neutral auto white balance). Never touches faces or bodies. */
-async function fixPhoto(blob, bright = 0, warm = 0, maxW = 0) {
+async function fixPhoto(blob, bright = 0, warm = 0, maxW = 0, zoom = null) {
   const bmp = await createImageBitmap(blob);
   const k = maxW ? Math.min(1, maxW / bmp.width) : 1;
   const c = document.createElement('canvas');
   c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
   const ctx = c.getContext('2d', { willReadFrequently: true });
-  ctx.drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
+  if (zoom) {
+    // "Bigger me": crop in on the person. Keep the bottom edge when shoes must stay; never upscale past the original.
+    const sw = bmp.width / zoom.z, sh = bmp.height / zoom.z;
+    const sx = Math.max(0, Math.min(bmp.width - sw, zoom.cx * bmp.width - sw / 2));
+    const sy = zoom.keepFeet ? bmp.height - sh : (bmp.height - sh) * 0.35;
+    ctx.drawImage(bmp, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  } else ctx.drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close?.();
   const img = ctx.getImageData(0, 0, c.width, c.height), d = img.data;
   // White balance from near-neutral pixels only (sand, walls, clothes), not the whole frame: sky and sea are blue on
   // purpose, and a whole-frame grey-world turns beach sand pink.
@@ -838,7 +856,8 @@ async function openReview(burstId, fresh = false) {
   const b = await db.get('bursts', burstId);
   const photos = await db.photosOf(burstId);
   const first = b.picks?.[0] ?? 0;
-  S.review = { b, photos, first, cur: first, kept: new Set(b.kept || []), fresh, all: false };
+  S.review = { b, photos, first, cur: first, kept: new Set(b.kept || []), fresh, all: false, bigger: !!b.edits?.[first]?.bigger };
+  $('biggerBtn').classList.toggle('on', S.review.bigger); $('biggerBtn').textContent = t(S.review.bigger ? 'biggerUndo' : 'bigger');
   $('adjBright').value = b.handoff && S.prefs?.tone && S.prefs.tone === b.tone ? (S.prefs.bright || 0) : 0; $('adjWarm').value = TONE_WARM[b.tone] ?? 0;
   $('revNote').textContent = fresh ? t('nailed') : t('recent');
   const thumbs = (list) => list.filter((i) => photos[i]).map((i) => `<button data-show="${i}"><img alt="" src="${url(photos[i].blob)}"></button>`).join('');
@@ -854,6 +873,7 @@ async function openReview(burstId, fresh = false) {
   $('hoReview').hidden = !ho; $('hoNote').hidden = !ho;
   for (const id of ['keepBtn', 'shareBtn']) $(id).parentElement.hidden = ho;
   $('useAsRef').parentElement.hidden = ho;
+  $('biggerBtn').parentElement.hidden = ho; $('momentBtn').hidden = photos.length < 2;
   $('rememberBtn').hidden = ho; $('rememberBox').hidden = true;
   if (!ho && S.fromFriend === burstId) $('revNote').textContent = t('fromFriend');
   if (ho) S.lastHoBurst = burstId;
@@ -873,7 +893,7 @@ async function showPhoto(i) {
 
 async function renderHero() {
   const r = S.review, i = r.cur;
-  const blob = await fixPhoto(r.photos[i].blob, +$('adjBright').value, +$('adjWarm').value, 900);
+  const blob = await fixPhoto(r.photos[i].blob, +$('adjBright').value, +$('adjWarm').value, 900, zoomOf(r));
   if (r.cur !== i) return;
   const hero = $('heroImg');
   hero.src = url(blob);
@@ -882,14 +902,15 @@ async function renderHero() {
 }
 
 const fileName = (i) => `shotlist-${new Date(S.review.b.createdAt).toISOString().slice(0, 19).replace(/[:T]/g, '-')}-${i + 1}.jpg`;
-const fullFixed = (i) => fixPhoto(S.review.photos[i].blob, +$('adjBright').value, +$('adjWarm').value);
+const zoomOf = (r) => (r.bigger ? { z: 1.18, cx: r.b.cx ?? 0.5, keepFeet: r.b.lock === 'full' } : null);
+const fullFixed = (i) => fixPhoto(S.review.photos[i].blob, +$('adjBright').value, +$('adjWarm').value, 0, zoomOf(S.review));
 
 /** Keep = stays on this device. Nothing is shared unless the person taps Share. */
 async function keep() {
   const r = S.review, i = r.cur;
   if (r.kept.has(i)) return;
   r.kept.add(i);
-  r.b.kept = [...r.kept]; r.b.edits = { ...(r.b.edits || {}), [i]: { bright: +$('adjBright').value, warm: +$('adjWarm').value } };
+  r.b.kept = [...r.kept]; r.b.edits = { ...(r.b.edits || {}), [i]: { bright: +$('adjBright').value, warm: +$('adjWarm').value, bigger: !!r.bigger } };
   await db.put('bursts', r.b);
   db.log('kept', { round: S.round, burst: r.b.id, first: r.first, kept: [...r.kept] });
   $('keepBtn').textContent = t('keptDone'); $('keepBtn').classList.add('done');
@@ -1067,6 +1088,8 @@ function bind() {
     const last = S.lastHoBurst; showSheet(null); handBack();
     if (last) { S.fromFriend = last; S.lastHoBurst = null; openReview(last, false); } // straight to the owner's pick
   };
+  $('biggerBtn').onclick = () => { const r = S.review; r.bigger = !r.bigger; $('biggerBtn').classList.toggle('on', r.bigger); $('biggerBtn').textContent = t(r.bigger ? 'biggerUndo' : 'bigger'); db.log('bigger', { on: r.bigger }); renderHero(); };
+  $('momentBtn').onclick = () => { const r = S.review, ms = [...document.querySelectorAll('#moments [data-show]')].map((x) => +x.dataset.show); const nx = ms[(ms.indexOf(r.cur) + 1) % ms.length]; if (nx != null) showPhoto(nx); db.log('next_moment', {}); };
   $('retakeBtn').onclick = () => { showSheet(null); db.log('retake', { round: S.round }); };
   $('useAsRef').onclick = useAsRef;
   $('revBack').onclick = closeSheets;

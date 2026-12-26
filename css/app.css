@@ -377,3 +377,10 @@ body.panel-open .cam-top{opacity:0;pointer-events:none}
   #plans.carousel{flex-direction:column;overflow:visible;margin:0;padding:0}
   .carousel .plan{flex:none;width:100%}
 }
+.fix-row{display:flex;gap:8px;align-items:center;max-width:480px;margin:12px auto 0;flex-wrap:wrap}
+.fix-row .lbl{color:var(--muted);font-size:12.5px}
+.chipx{min-height:36px;padding:6px 14px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid var(--line);font-size:13.5px;font-weight:550}
+.chipx.on{background:#fff;color:#000}
+.vf.bursting{box-shadow:inset 0 0 0 4px var(--accent)}
+.vf.bursting::after{content:"";position:absolute;inset:0;border:4px solid var(--accent);pointer-events:none;z-index:6;animation:pulse .5s ease-in-out infinite alternate}
+@keyframes pulse{from{opacity:.4}to{opacity:1}}
